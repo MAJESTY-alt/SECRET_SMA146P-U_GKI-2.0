@@ -242,26 +242,25 @@ resolve_source() {
 # ---------------------------------------------------------
 # SukiSU-Nova kernel/manager version synchronization
 # ---------------------------------------------------------
-
 validate_sukisu_version() {
     local kbuild="$KSU_SRC/kernel/Kbuild"
-    local version_file="$KSU_SRC/manager/build.gradle.kts"
+    local version_file="$KSU_SRC/kernel/kbuild-config/version.mk"
 
     log "Validating SukiSU-Nova upstream version configuration"
 
-    [ -f "$kbuild" ] || die "SukiSU kernel/Kbuild missing: $kbuild"
-    [ -f "$version_file" ] || die "SukiSU version configuration missing: $version_file"
+    [ -f "$kbuild" ] ||
+        die "SukiSU kernel/Kbuild missing: $kbuild"
 
-    grep -Eq 'val major = [0-9]+' "$version_file" ||
-        die "SukiSU version major is missing"
-    grep -Eq 'val end = [0-9]+' "$version_file" ||
-        die "SukiSU version offset is missing"
-    grep -Fq 'return major * 10000 + commitCount + end' "$version_file" ||
-        die "Unrecognized SukiSU version formula"
-    grep -Fq '"rev-list", "--count", "HEAD"' "$version_file" ||
-        die "Unrecognized SukiSU commit-count method"
+    [ -f "$version_file" ] ||
+        die "SukiSU version configuration missing: $version_file"
 
-    log "SukiSU upstream version formula verified"
+    grep -Eq '^[[:space:]]*VERSION_BASE[[:space:]]*:?=[[:space:]]*[0-9]+' "$version_file" ||
+        die "SukiSU VERSION_BASE missing"
+
+    grep -Eq '^[[:space:]]*VERSION_OFFSET[[:space:]]*:?=[[:space:]]*-?[0-9]+' "$version_file" ||
+        die "SukiSU VERSION_OFFSET missing"
+
+    log "SukiSU upstream version configuration verified"
 }
 # ---------------------------------------------------------
 # Built-in integration hooks
