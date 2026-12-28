@@ -476,7 +476,22 @@ cleanup_build_edits() {
             "$ROOT/scripts/patches/droidspaces-fix-sysvipc-kabi.patch"
     fi
 }
-trap cleanup_build_edits EXIT
+cleanup_build_edits() {
+    local exit_code=$?
+
+    rm -f "$KERNEL_DIR/drivers/kernelsu" || true
+    restore_hooks || true
+
+    if [ "$PATCH_APPLIED_BY_BUILD" = 1 ]; then
+        if ! git -C "$ROOT" apply --unidiff-zero --reverse \
+            --directory=kernel-6.6 \
+            "$ROOT/scripts/patches/droidspaces-fix-sysvipc-kabi.patch"; then
+            echo "WARNING: DroidSpaces patch cleanup failed; preserving build result."
+        fi
+    fi
+
+    return "$exit_code"
+}
 
 # ---------------------------------------------------------
 # SUSFS integration
