@@ -1,3 +1,4 @@
+
 #!/usr/bin/env bash
 set -euo pipefail
 
@@ -5,8 +6,10 @@ ROOT_LABEL="${1:?Missing root label}"
 ROOT_VERSION="${2:?Missing root version}"
 KERNEL_RELEASE="${3:?Missing kernel release}"
 
+# Accept the generated 6.6.127 release, including its
+# configured localversion and Android/device branding suffixes.
 case "$KERNEL_RELEASE" in
-    6.6.127-A146PXXSMEZK1-dirty-MAJESTY)
+    6.6.127|6.6.127-*)
         KERNEL_VERSION="6.6.127"
         ;;
     *)
