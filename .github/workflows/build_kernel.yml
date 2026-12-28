@@ -1,4 +1,4 @@
-name: Build|kernel
+name: Build|WIFU
 
 on:
   workflow_dispatch:
@@ -162,10 +162,25 @@ jobs:
           test -n "$ROOT_LABEL"
           test -n "$ROOT_VERSION"
           test -n "$ROOT_COMMIT"
-          KREL="$(cat out/dist/kernel.release)"
-          KERNEL_VERSION="${KREL%%-*}"
-          KERNEL_SUFFIX="${KREL#*-}"
-          AK3_FILENAME="SM-A146P-${ROOT_LABEL}${ROOT_VERSION}-BUILT-IN-${KERNEL_VERSION}-${KERNEL_SUFFIX}.zip"
+                    KREL="$(cat out/dist/kernel.release)"
+
+          AK3_FILENAME="$(
+            bash scripts/resolve_anykernel_filename.sh \
+              "$ROOT_LABEL" "$ROOT_VERSION" "$KREL"
+          )"
+
+          {
+            echo "ROOT_LABEL=$ROOT_LABEL"
+            echo "ROOT_VERSION=$ROOT_VERSION"
+            echo "ROOT_COMMIT=$ROOT_COMMIT"
+            echo "AK3_FILENAME=$AK3_FILENAME"
+          } >> "$GITHUB_ENV"
+
+          echo "Root flavor: $ROOT_LABEL"
+          echo "Root version: $ROOT_VERSION"
+          echo "Root source commit: $ROOT_COMMIT"
+          echo "Kernel release: $KREL"
+          echo "AnyKernel output: $AK3_FILENAME"
           {
             echo "ROOT_LABEL=$ROOT_LABEL"
             echo "ROOT_VERSION=$ROOT_VERSION"
