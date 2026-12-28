@@ -33,6 +33,12 @@ on:
         type: boolean
         default: false
         required: true
+
+      generate_manifest:
+        description: Generate and upload build-manifest.txt
+        type: boolean
+        default: true
+        required: true
       
       performance_profile:
         description: Kernel performance configuration
@@ -110,7 +116,7 @@ jobs:
           DROIDSPACES_CONFIG: out/droidspaces.config
           PERFORMANCE_PROFILE: ${{ inputs.performance_profile || 'performance' }}
           CONFIG_ONLY: ${{ inputs.config_only && '1' || '0' }}
-          GENERATE_MANIFEST: "1"
+          GENERATE_MANIFEST: ${{ inputs.generate_manifest && '1' || '0' }}
         run: |
           set -euo pipefail
           echo "Building root flavor: $KSU"
@@ -198,6 +204,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload build manifest
+        if: ${{ success() && !inputs.config_only && inputs.generate_manifest }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: SM-A146P-${{ env.ROOT_LABEL }}-BUILD-MANIFEST
