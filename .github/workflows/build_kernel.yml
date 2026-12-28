@@ -134,6 +134,8 @@ jobs:
             test -s out/dist/Image
             test -s out/dist/kernel.release
             test -s out/dist/kernel.config
+
+          if [ "$GENERATE_MANIFEST" = "1" ]; then
             test -s out/dist/build-manifest.txt
           fi
 
