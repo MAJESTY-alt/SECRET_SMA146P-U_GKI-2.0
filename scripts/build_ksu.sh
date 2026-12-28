@@ -749,9 +749,15 @@ case "$KSU" in
 
         ;;
 
-    bakasu)
+  bakasu)
         check_cfg KSU y
-        check_cfg KSU_TRACEPOINT_HOOK y
+
+        if [ "$SUSFS_ACTIVE" = 1 ]; then
+            check_cfg KSU_TRACEPOINT_HOOK n
+        else
+            check_cfg KSU_TRACEPOINT_HOOK y
+        fi
+
         check_cfg KALLSYMS_ALL y
         check_cfg KPROBES y
         check_cfg EXT4_FS y
