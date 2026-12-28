@@ -21,13 +21,7 @@ on:
         default: true
         required: true
 
-  push:
-    branches: [main]
-    paths:
-      - "build_kernel.sh"
-      - "scripts/**"
-      - ".github/workflows/build-kernel.yml"
-
+  
 permissions:
   contents: read
 
