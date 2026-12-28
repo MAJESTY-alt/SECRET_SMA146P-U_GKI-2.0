@@ -571,6 +571,7 @@ case "$KSU" in
         ;;
 esac
 
+FRAGMENTS+=("$ROOT/scripts/configs/mountify.config")
 [ "$PERFORMANCE_PROFILE" = "performance" ] &&
     FRAGMENTS+=("$ROOT/scripts/configs/performance.config")
 FRAGMENTS+=("$DROIDSPACES_CONFIG")
