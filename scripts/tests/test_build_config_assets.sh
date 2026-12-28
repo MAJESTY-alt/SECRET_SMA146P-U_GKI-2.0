@@ -91,4 +91,36 @@ for script in \
     bash -n "$script"
 done
 
+
+# ---------------------------------------------------------
+# AnyKernel package filename resolver tests
+# ---------------------------------------------------------
+
+RESOLVER="$ROOT/scripts/resolve_anykernel_filename.sh"
+
+ACTUAL_RELEASE="6.6.127-4k-android15-8-A146PXXULEZJ3-dirty-MAJESTY"
+
+EXPECTED="SM-A146P-FINASU30001-BUILT-IN-SUSFS-6.6.127-MAJESTY.zip"
+
+ACTUAL="$(
+    bash "$RESOLVER" FINASU 30001 "$ACTUAL_RELEASE"
+)"
+
+[[ "$ACTUAL" == "$EXPECTED" ]] || {
+    echo "AnyKernel filename resolver returned an unexpected filename." >&2
+    echo "Expected: $EXPECTED" >&2
+    echo "Actual:   $ACTUAL" >&2
+    exit 1
+}
+
+# Reject unrelated kernel versions.
+if bash "$RESOLVER" FINASU 30001 \
+    "6.6.89-test-release" >/dev/null 2>&1; then
+    echo "Resolver incorrectly accepted an unsupported kernel version." >&2
+    exit 1
+fi
+
+echo "AnyKernel package filename resolver tests passed."
+
+
 echo "Root flavor and included configuration assets passed."
