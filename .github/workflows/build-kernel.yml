@@ -27,6 +27,12 @@ on:
         type: boolean
         default: true
         required: true
+
+      config_only:
+        description: Generate kernel.config only and skip kernel compilation
+        type: boolean
+        default: false
+        required: true
       
       performance_profile:
         description: Kernel performance configuration
@@ -103,19 +109,39 @@ jobs:
           DROIDSPACES_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.droidspaces }}
           DROIDSPACES_CONFIG: out/droidspaces.config
           PERFORMANCE_PROFILE: ${{ inputs.performance_profile || 'performance' }}
+          CONFIG_ONLY: ${{ inputs.config_only && '1' || '0' }}
           GENERATE_MANIFEST: "1"
         run: |
+          set -euo pipefail
           echo "Building root flavor: $KSU"
           echo "Performance profile: $PERFORMANCE_PROFILE"
           echo "DroidSpaces enabled: $DROIDSPACES_ENABLED"
+          echo "Config-only mode: $CONFIG_ONLY"
+
           export CLANG_DIR="$HOME/clang"
           ./build_kernel.sh
-          test -s out/dist/Image
-          test -s out/dist/kernel.release
-          test -s out/dist/kernel.config
-          test -s out/dist/build-manifest.txt
 
+          if [ "$CONFIG_ONLY" = "1" ]; then
+            test -s out/dist/kernel.config
+            echo "Config-only generation completed"
+          else
+            test -s out/dist/Image
+            test -s out/dist/kernel.release
+            test -s out/dist/kernel.config
+            test -s out/dist/build-manifest.txt
+          fi
+
+      - name: Upload configuration-only output
+        if: ${{ success() && inputs.config_only }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: CONFIG-ONLY-${{ matrix.ksu }}
+          path: out/dist/kernel.config
+          if-no-files-found: error
+          compression-level: 0
+          
       - name: Resolve package name
+        if: ${{ !inputs.config_only }}
         shell: bash
         run: |
           set -euo pipefail
