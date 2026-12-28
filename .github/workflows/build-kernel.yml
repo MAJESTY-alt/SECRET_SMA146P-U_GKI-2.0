@@ -1,4 +1,4 @@
-name: Build SM-A146P kernel
+name: Build|kernel
 
 on:
   workflow_dispatch:
@@ -9,18 +9,32 @@ on:
         options: [ksun, finasu, sukisu, kazesu, bakasu, all]
         default: all
         required: true
+     
+      susfs:
+        description: Enable SUSFS where supported
+        type: boolean
+        default: true
+        required: true
+
+      nomount:
+        description: Enable NoMount kernel integration
+        type: boolean
+        default: true
+        required: true      
+
+      droidspaces:
+        description: Enable DroidSpaces
+        type: boolean
+        default: true
+        required: true
+      
       performance_profile:
         description: Kernel performance configuration
         type: choice
         options: [balanced, performance, none]
         default: performance
         required: true
-      droidspaces:
-        description: Enable DroidSpaces
-        type: boolean
-        default: true
-        required: true
-
+      
   
 permissions:
   contents: read
@@ -82,6 +96,10 @@ jobs:
       - name: Build kernel
         env:
           KERNEL_VERSION: "6.6.127"
+          SUSFS_ENABLED: ${{ inputs.susfs }}
+          NOMOUNT_ENABLED: ${{ inputs.nomount }}
+          SUSFS_REF: f98f08223bbf469cc0a1542166383d253557fc32
+          NOMOUNT_REF: v2.3.1
           DROIDSPACES_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.droidspaces }}
           DROIDSPACES_CONFIG: out/droidspaces.config
           PERFORMANCE_PROFILE: ${{ inputs.performance_profile || 'performance' }}
