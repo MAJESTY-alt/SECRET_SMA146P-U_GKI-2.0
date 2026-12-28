@@ -44,7 +44,7 @@ on:
         description: Kernel performance profile
         type: choice
         options: [balanced, performance, none]
-        default: performance
+        default: balanced
         required: true
       
   
