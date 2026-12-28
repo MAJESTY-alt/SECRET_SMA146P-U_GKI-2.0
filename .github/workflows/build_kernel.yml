@@ -4,20 +4,20 @@ on:
   workflow_dispatch:
     inputs:
       root_flavor:
-        description: Select one root flavor or build all five
+        description: Select wifu
         type: choice
         options: [ksun, finasu, sukisu, kazesu, bakasu, all]
         default: all
         required: true
      
       susfs:
-        description: Enable SUSFS where supported
+        description: Enable SUSFS
         type: boolean
         default: true
         required: true
 
       nomount:
-        description: Enable NoMount kernel integration
+        description: Enable NoMount
         type: boolean
         default: true
         required: true      
@@ -29,19 +29,19 @@ on:
         required: true
 
       config_only:
-        description: Generate kernel.config only and skip kernel compilation
+        description: kernel.config only
         type: boolean
         default: false
         required: true
 
       generate_manifest:
-        description: Generate and upload build-manifest.txt
+        description: upload build-manifest.txt
         type: boolean
-        default: true
+        default: false
         required: true
       
       performance_profile:
-        description: Kernel performance configuration
+        description: Kernel performance profile
         type: choice
         options: [balanced, performance, none]
         default: performance
