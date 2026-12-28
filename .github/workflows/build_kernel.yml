@@ -1,4 +1,4 @@
-name: Build|WIFU
+name: BUILD|KERNEL
 
 on:
   workflow_dispatch:
@@ -193,6 +193,7 @@ jobs:
           echo "AnyKernel output: $AK3_FILENAME"
 
       - name: Package AnyKernel3
+        if: ${{ success() && !inputs.config_only }}
         run: |
           set -euo pipefail
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git ak3
@@ -211,6 +212,7 @@ jobs:
           ls -lh "out/dist/${AK3_FILENAME}"
 
       - name: Upload flashable AnyKernel ZIP
+        if: ${{ success() && !inputs.config_only }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ env.AK3_FILENAME }}
