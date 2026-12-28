@@ -128,15 +128,16 @@ jobs:
           ./build_kernel.sh
 
           if [ "$CONFIG_ONLY" = "1" ]; then
-            test -s out/dist/kernel.config
-            echo "Config-only generation completed"
+              test -s out/dist/kernel.config
+          echo "Config-only generation completed"
           else
-            test -s out/dist/Image
-            test -s out/dist/kernel.release
-            test -s out/dist/kernel.config
+              test -s out/dist/Image
+              test -s out/dist/kernel.release
+              test -s out/dist/kernel.config
 
           if [ "$GENERATE_MANIFEST" = "1" ]; then
-            test -s out/dist/build-manifest.txt
+              test -s out/dist/build-manifest.txt
+            fi
           fi
 
       - name: Upload configuration-only output
