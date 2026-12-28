@@ -59,7 +59,7 @@ case "$ROOT_FLAVOR" in
         check_config KPROBE_EVENTS y
         ;;
     bakasu)
-        check_config KSU_TRACEPOINT_HOOK n
+        check_config KSU_TRACEPOINT_HOOK y
         check_config KALLSYMS_ALL y
         check_config EXT4_FS y
         ;;

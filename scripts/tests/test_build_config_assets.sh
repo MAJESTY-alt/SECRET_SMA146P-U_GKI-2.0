@@ -54,7 +54,7 @@ EOF
             printf 'CONFIG_KPM=y\nCONFIG_KALLSYMS_ALL=y\nCONFIG_KPROBE_EVENTS=y\n' >> "$config"
             ;;
         bakasu)
-            printf '# CONFIG_KSU_TRACEPOINT_HOOK is not set\nCONFIG_KALLSYMS_ALL=y\nCONFIG_EXT4_FS=y\n' >> "$config"
+            printf 'CONFIG_KSU_TRACEPOINT_HOOK=y\nCONFIG_KALLSYMS_ALL=y\nCONFIG_EXT4_FS=y\n' >> "$config"
             ;;
     esac
     bash "$ROOT/scripts/check_kernel_config.sh" "$config" "$flavor" >/dev/null
