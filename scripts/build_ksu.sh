@@ -476,6 +476,9 @@ cleanup_build_edits() {
         git -C "$ROOT" apply --unidiff-zero --reverse --directory=kernel-6.6 \
             "$ROOT/scripts/patches/droidspaces-fix-sysvipc-kabi.patch"
     fi
+}
+trap cleanup_build_edits EXIT
+
 # ---------------------------------------------------------
 # SUSFS integration
 # ---------------------------------------------------------
@@ -542,8 +545,6 @@ if [ "$NOMOUNT_ENABLED" = "true" ]; then
     log "NoMount integration verified"
 fi
 
-}
-trap cleanup_build_edits EXIT
 
 if [ "$DROIDSPACES_ENABLED" = "true" ]; then
     log "Applying Droidspaces compatibility patch"
