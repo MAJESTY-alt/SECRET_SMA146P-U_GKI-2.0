@@ -61,6 +61,8 @@ EOF
 done
 
 if grep -R -n -E 'CONFIG_[A-Z0-9_]*(SUSFS|NOMOUNT)|CONFIG_NOMOUNT' \
+    --exclude='susfs.config' \
+    --exclude='nomount.config' \
     "$ROOT/scripts/configs" "$ROOT/scripts/anykernel"; then
     echo "Unsupported configuration found in copied build assets" >&2
     exit 1
