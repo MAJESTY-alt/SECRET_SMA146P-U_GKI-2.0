@@ -183,6 +183,23 @@ jobs:
           tar xzf clang.tgz -C ~/clang
           rm clang.tgz
 
+      - name: Configure ccache
+        run: |
+          mkdir -p "$HOME/.cache/ccache"
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=5G" >> "$GITHUB_ENV"
+
+      - name: Cache kernel ccache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ env.CLANG_VERSION }}-${{ matrix.ksu }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ env.CLANG_VERSION }}-${{ matrix.ksu }}-        
+
+          
       - name: Validate build scripts and flavor configuration
         run: |
           bash scripts/tests/test_build_config_assets.sh
