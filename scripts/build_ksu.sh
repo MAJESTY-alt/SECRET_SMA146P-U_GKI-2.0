@@ -1,0 +1,877 @@
+#!/usr/bin/env bash
+# Galaxy A14 5G GKI 2.0 kernel builder
+# Root flavors: KernelSU-Next, FinaSU, SukiSU-Nova, KazeSU, BakaSU.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+KERNEL_DIR="$ROOT/kernel-6.6"
+DM_DIR="$ROOT/kernel/kernel_device_modules-6.6"
+
+KSU="${KSU:-next}"
+
+case "$KSU" in
+    sukisu)
+        KSU_MODE="builtin"
+        KSU_REF="${KSU_REF:-}"
+        KSU_BRANCH="${KSU_BRANCH:-builtin}"
+        KSU_REPO="${KSU_REPO:-https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git}"
+        KSU_DIRNAME="SukiSU-Nova"
+        ;;
+    next)
+        KSU_MODE="builtin"
+        KSU_REF="${KSU_REF:-}"
+        KSU_BRANCH="${KSU_BRANCH:-dev-susfs}"
+        KSU_REPO="${KSU_REPO:-https://github.com/pershoot/KernelSU-Next.git}"
+        KSU_DIRNAME="KernelSU-Next"
+        ;;
+    finasu)
+        KSU_MODE="builtin"
+        FINASU_REF="${FINASU_REF:-}"
+        FINASU_REPO="${FINASU_REPO:-https://github.com/LyraVoid/FinaSU.git}"
+        FINASU_DIRNAME="FinaSU"
+        ;;
+    kazesu)
+        KSU_MODE="builtin"
+        KAZESU_REF="${KAZESU_REF:-}"
+        KAZESU_BRANCH="${KAZESU_BRANCH:-main}"
+        KAZESU_REPO="${KAZESU_REPO:-https://github.com/KazeSU/KazeSU.git}"
+        KSU_DIRNAME="KernelSU"
+        ;;
+    bakasu)
+        KSU_MODE="builtin"
+        BAKASU_REF="${BAKASU_REF:-}"
+        BAKASU_BRANCH="${BAKASU_BRANCH:-main}"
+        BAKASU_REPO="${BAKASU_REPO:-https://github.com/Baka-SU/BakaSU.git}"
+        KSU_DIRNAME="BakaSU"
+        ;;
+    *)
+        echo "KSU must be next, finasu, sukisu, kazesu or bakasu" >&2
+        exit 1
+        ;;
+esac
+
+CLANG_DIR="${CLANG_DIR:-}"
+JOBS="${JOBS:-$(nproc)}"
+OUT_DIR="${OUT_DIR:-$ROOT/out}"
+DROIDSPACES_ENABLED="${DROIDSPACES_ENABLED:-true}"
+DROIDSPACES_CONFIG="${DROIDSPACES_CONFIG:-$OUT_DIR/droidspaces.config}"
+PERFORMANCE_PROFILE="${PERFORMANCE_PROFILE:-performance}"
+SUSFS_ENABLED="${SUSFS_ENABLED:-true}"
+NOMOUNT_ENABLED="${NOMOUNT_ENABLED:-true}"
+SUSFS_REF="${SUSFS_REF:-f98f08223bbf469cc0a1542166383d253557fc32}"
+NOMOUNT_REF="${NOMOUNT_REF:-v2.3.1}"
+KERNEL_LOCALVERSION="6.6-127-dirty-A146PXXSMEZK1-MIKU"
+
+BUILD_OBJ="$OUT_DIR/obj"
+DIST="$OUT_DIR/dist"
+
+log() {
+    printf '\n\033[1;32m==> %s\033[0m\n' "$*"
+}
+
+die() {
+    printf '\033[1;31mERROR: %s\033[0m\n' "$*" >&2
+    exit 1
+}
+
+case "$SUSFS_ENABLED" in
+    true|false) ;;
+    *) die "SUSFS_ENABLED must be true or false" ;;
+esac
+
+case "$NOMOUNT_ENABLED" in
+    true|false) ;;
+    *) die "NOMOUNT_ENABLED must be true or false" ;;
+esac
+
+case "$DROIDSPACES_ENABLED" in
+    true|false) ;;
+    *) die "DROIDSPACES_ENABLED must be true or false" ;;
+esac
+case "$PERFORMANCE_PROFILE" in
+    balanced|performance|none) ;;
+    *) die "PERFORMANCE_PROFILE must be balanced, performance or none" ;;
+esac
+
+mkdir -p "$OUT_DIR"
+bash "$ROOT/scripts/generate_droidspaces_config.sh" "$DROIDSPACES_CONFIG"
+
+# ---------------------------------------------------------
+# Validate source directories
+# ---------------------------------------------------------
+
+[ -d "$KERNEL_DIR" ] || die "Kernel source not found: $KERNEL_DIR"
+[ -d "$DM_DIR" ] || die "Device modules source not found: $DM_DIR"
+
+# Record the checked-out source identity BEFORE the intentional version metadata edit.
+KERNEL_COMMIT="$(git -C "$KERNEL_DIR" rev-parse --short=12 HEAD)"
+KERNEL_DIRTY=""
+if [ -n "$(git -C "$KERNEL_DIR" status --porcelain --untracked-files=no)" ]; then
+    KERNEL_DIRTY="-dirty"
+fi
+
+# ---------------------------------------------------------
+# Kernel version metadata override
+# ---------------------------------------------------------
+# This changes only VERSION/PATCHLEVEL/SUBLEVEL in the checked-out kernel
+# Makefile for this CI build. It does NOT fetch, replace, or patch kernel source.
+
+if [[ ! "$KERNEL_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    die "Invalid KERNEL_VERSION '$KERNEL_VERSION' (expected format: 6.6.127)"
+fi
+
+KERNEL_MAKEFILE="$KERNEL_DIR/Makefile"
+[ -f "$KERNEL_MAKEFILE" ] || die "Kernel Makefile not found: $KERNEL_MAKEFILE"
+
+KERNEL_SOURCE_VERSION="$(awk '
+    /^VERSION = / { major = $3 }
+    /^PATCHLEVEL = / { minor = $3 }
+    /^SUBLEVEL = / { patch = $3 }
+    END {
+        if (major == "" || minor == "" || patch == "") exit 1
+        print major "." minor "." patch
+    }
+' "$KERNEL_MAKEFILE")" || die "Could not read original kernel version metadata"
+
+for setting in VERSION PATCHLEVEL SUBLEVEL; do
+    count="$(grep -Ec "^${setting} = [0-9]+$" "$KERNEL_MAKEFILE" || true)"
+    [ "$count" = "1" ] || die "Expected exactly one '${setting} = number' entry in $KERNEL_MAKEFILE"
+done
+
+IFS='.' read -r KERNEL_MAJOR KERNEL_MINOR KERNEL_PATCH <<< "$KERNEL_VERSION"
+sed -i -E \
+    -e "s/^VERSION = [0-9]+$/VERSION = ${KERNEL_MAJOR}/" \
+    -e "s/^PATCHLEVEL = [0-9]+$/PATCHLEVEL = ${KERNEL_MINOR}/" \
+    -e "s/^SUBLEVEL = [0-9]+$/SUBLEVEL = ${KERNEL_PATCH}/" \
+    "$KERNEL_MAKEFILE"
+
+log "Kernel source metadata before override: $KERNEL_SOURCE_VERSION"
+log "Kernel version metadata for this build: $KERNEL_VERSION"
+log "Kernel source tree and Git commit are unchanged"
+
+# ---------------------------------------------------------
+# Kernel branding
+# ---------------------------------------------------------
+
+KERNEL_LOCALVERSION="-A146PXXSMEZK1-dirty-MIKU"
+
+log "Kernel source commit: $KERNEL_COMMIT"
+log "Kernel source status: ${KERNEL_DIRTY:-clean}"
+log "Kernel release suffix: $KERNEL_LOCALVERSION"
+
+# ---------------------------------------------------------
+# Toolchain
+# ---------------------------------------------------------
+
+if [ -n "$CLANG_DIR" ]; then
+    [ -x "$CLANG_DIR/bin/clang" ] || die "No clang found in $CLANG_DIR/bin"
+    export PATH="$CLANG_DIR/bin:$PATH"
+fi
+
+command -v clang >/dev/null || die "clang not found"
+command -v ld.lld >/dev/null || die "ld.lld not found"
+
+log "Toolchain: $(clang --version | head -1)"
+log "Root flavor: KSU=$KSU MODE=$KSU_MODE"
+
+# ---------------------------------------------------------
+# Generic manager source resolver
+# ---------------------------------------------------------
+
+resolve_source() {
+    local source="$1"
+    local repo="$2"
+    local override="$3"
+    local branch="${4:-}"
+    local source_type="$5"
+
+    if [ ! -d "$source/.git" ]; then
+        [ ! -e "$source" ] || rm -rf "$source"
+
+        log "Cloning source: $repo"
+        git clone --quiet "$repo" "$source"
+    fi
+
+    git -C "$source" remote set-url origin "$repo"
+
+    log "Fetching latest source information"
+
+    git -C "$source" fetch --quiet --force --tags origin
+
+    if [ -n "$branch" ]; then
+        git -C "$source" fetch --quiet --force origin \
+            "+refs/heads/$branch:refs/remotes/origin/$branch"
+    fi
+
+    if [ -n "$override" ]; then
+        log "Using manually selected ref: $override"
+        git -C "$source" checkout --quiet "$override"
+
+    elif [ "$source_type" = "branch" ]; then
+        [ -n "$branch" ] || die "Branch name is missing"
+
+        git -C "$source" checkout --quiet -B "$branch" \
+            "refs/remotes/origin/$branch"
+
+        log "Tracking latest branch: $branch"
+
+    elif [ "$source_type" = "release" ]; then
+        local latest_tag
+
+        latest_tag="$(
+            git -C "$source" tag --list |
+            grep -E '^v?[0-9]+(\.[0-9]+)*$' |
+            sort -V |
+            tail -n1 || true
+        )"
+
+        [ -n "$latest_tag" ] || die "No stable release tag found for $repo"
+
+        git -C "$source" checkout --quiet "$latest_tag"
+        log "Selected latest stable release: $latest_tag"
+    else
+        die "Unknown source type: $source_type"
+    fi
+
+    log "Selected version: $(git -C "$source" describe --tags --always)"
+    log "Selected commit: $(git -C "$source" rev-parse HEAD)"
+}
+
+
+# ---------------------------------------------------------
+# SukiSU-Nova kernel/manager version synchronization
+# ---------------------------------------------------------
+validate_sukisu_version() {
+    local kbuild="$KSU_SRC/kernel/Kbuild"
+    local version_file="$KSU_SRC/kernel/kbuild-config/version.mk"
+
+    log "Validating SukiSU-Nova upstream version configuration"
+
+    [ -f "$kbuild" ] ||
+        die "SukiSU kernel/Kbuild missing: $kbuild"
+
+    [ -f "$version_file" ] ||
+        die "SukiSU version configuration missing: $version_file"
+
+    grep -Eq '^[[:space:]]*VERSION_BASE[[:space:]]*:?=[[:space:]]*[0-9]+' "$version_file" ||
+        die "SukiSU VERSION_BASE missing"
+
+    grep -Eq '^[[:space:]]*VERSION_OFFSET[[:space:]]*:?=[[:space:]]*-?[0-9]+' "$version_file" ||
+        die "SukiSU VERSION_OFFSET missing"
+
+    log "SukiSU upstream version configuration verified"
+}
+# ---------------------------------------------------------
+# Built-in integration hooks
+# ---------------------------------------------------------
+
+restore_hooks() {
+    sed -i '/^obj-$(CONFIG_KSU) += kernelsu\/$/d' \
+        "$KERNEL_DIR/drivers/Makefile"
+
+    sed -i '/^source "drivers\/kernelsu\/Kconfig"$/d' \
+        "$KERNEL_DIR/drivers/Kconfig"
+}
+
+remove_builtin() {
+    rm -f "$KERNEL_DIR/drivers/kernelsu"
+    restore_hooks
+}
+
+setup_builtin() {
+    [ -d "$KSU_SRC/kernel" ] || \
+        die "Root kernel directory not found: $KSU_SRC/kernel"
+
+    remove_builtin
+
+    ln -sfn "../$KSU_DIRNAME/kernel" \
+        "$KERNEL_DIR/drivers/kernelsu"
+
+    trap restore_hooks EXIT
+
+    grep -q 'kernelsu/' "$KERNEL_DIR/drivers/Makefile" || \
+        printf 'obj-$(CONFIG_KSU) += kernelsu/\n' \
+        >> "$KERNEL_DIR/drivers/Makefile"
+
+    grep -q 'drivers/kernelsu/Kconfig' "$KERNEL_DIR/drivers/Kconfig" || \
+        sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' \
+        "$KERNEL_DIR/drivers/Kconfig"
+}
+
+# ---------------------------------------------------------
+# Root source selection
+# ---------------------------------------------------------
+
+KSU_SRC=""
+KSU_VERSION="none"
+KSU_COMMIT="none"
+SUKISU_VERSION_CODE=""
+KAZESU_VERSION_CODE=""
+
+case "$KSU" in
+    sukisu)
+        KSU_SRC="$KERNEL_DIR/$KSU_DIRNAME"
+
+        resolve_source \
+            "$KSU_SRC" \
+            "$KSU_REPO" \
+            "$KSU_REF" \
+            "$KSU_BRANCH" \
+            branch
+
+        validate_sukisu_version
+        setup_builtin
+
+        # Remove markers left by any previous local build so this run queries
+        # the current upstream manager version.
+        rm -f "$DIST/sukisu-version-code.txt" "$DIST/sukisu-source-commit.txt"
+
+        # Resolve the numeric version code using the same upstream formula
+        # as SukiSU-Nova/kernel/Makefile, before compiling the kernel.
+        MANAGER_INFO="$(
+            bash "$ROOT/scripts/resolve_manager_version.sh" "$ROOT" sukisu
+        )"
+
+        RESOLVED_LABEL=""
+        RESOLVED_VERSION=""
+        while IFS='=' read -r key value; do
+            case "$key" in
+                ROOT_LABEL) RESOLVED_LABEL="$value" ;;
+                ROOT_VERSION) RESOLVED_VERSION="$value" ;;
+            esac
+        done <<< "$MANAGER_INFO"
+
+        [[ "$RESOLVED_LABEL" == "SUKISU" ]] || \
+            die "SukiSU version resolver returned an unexpected manager label"
+
+        [[ "$RESOLVED_VERSION" =~ ^[0-9]+$ ]] || \
+            die "SukiSU version resolver returned an invalid numeric version: $RESOLVED_VERSION"
+
+        SUKISU_VERSION_CODE="$RESOLVED_VERSION"
+
+        # Save the exact version and source commit used by this build. The
+        # later workflow metadata step will read these markers, rather than
+        # querying GitHub again and potentially reporting a different code.
+        mkdir -p "$DIST"
+        printf '%s\n' "$SUKISU_VERSION_CODE" > "$DIST/sukisu-version-code.txt"
+        printf '%s\n' "$(git -C "$KSU_SRC" rev-parse HEAD)" > "$DIST/sukisu-source-commit.txt"
+
+        log "SukiSU manager version code: $SUKISU_VERSION_CODE"
+        log "This exact value will be passed to the kernel Makefile."
+        ;;
+
+    next)
+        KSU_SRC="$KERNEL_DIR/$KSU_DIRNAME"
+
+        resolve_source \
+            "$KSU_SRC" \
+            "$KSU_REPO" \
+            "$KSU_REF" \
+            "$KSU_BRANCH" \
+            branch
+
+        setup_builtin
+        ;;
+
+    finasu)
+        KSU_SRC="$ROOT/$FINASU_DIRNAME"
+
+        resolve_source \
+            "$KSU_SRC" \
+            "$FINASU_REPO" \
+            "$FINASU_REF" \
+            "" \
+            release
+
+        if [ -z "$FINASU_REF" ]; then
+            FINASU_TAG="$(git -C "$KSU_SRC" describe --tags --exact-match HEAD 2>/dev/null || true)"
+            [ -n "$FINASU_TAG" ] || die "Automatic FinaSU selection did not resolve to an exact release tag"
+            log "Automatic FinaSU release selected: $FINASU_TAG"
+        fi
+
+        [ -f "$KSU_SRC/kernel/setup.sh" ] || \
+            die "FinaSU kernel/setup.sh not found"
+
+        log "Running official FinaSU kernel setup"
+
+        (
+            cd "$KERNEL_DIR"
+            FINASU_DIR="$KSU_SRC" \
+                "$KSU_SRC/kernel/setup.sh" --dir "$KSU_SRC"
+        )
+
+        trap restore_hooks EXIT
+        ;;
+
+    kazesu)
+        KSU_SRC="$KERNEL_DIR/$KSU_DIRNAME"
+
+        resolve_source \
+            "$KSU_SRC" \
+            "$KAZESU_REPO" \
+            "$KAZESU_REF" \
+            "$KAZESU_BRANCH" \
+            branch
+
+        setup_builtin
+
+        VERSION_INFO="$(
+            bash "$ROOT/scripts/resolve_manager_version.sh" \
+                "$ROOT" kazesu
+        )"
+
+        RESOLVED_LABEL=""
+        RESOLVED_VERSION=""
+        RESOLVED_COMMIT=""
+
+        while IFS='=' read -r key value; do
+            case "$key" in
+                ROOT_LABEL) RESOLVED_LABEL="$value" ;;
+                ROOT_VERSION) RESOLVED_VERSION="$value" ;;
+                ROOT_COMMIT) RESOLVED_COMMIT="$value" ;;
+            esac
+        done <<< "$VERSION_INFO"
+
+        [[ "$RESOLVED_LABEL" == "KAZESU" ]] || \
+            die "Unexpected KazeSU root label"
+
+        [[ "$RESOLVED_VERSION" =~ ^[0-9]+$ ]] || \
+            die "Invalid KazeSU version code"
+
+        [[ "$RESOLVED_COMMIT" == "$(git -C "$KSU_SRC" rev-parse HEAD)" ]] || \
+            die "KazeSU source commit mismatch"
+
+        KAZESU_VERSION_CODE="$RESOLVED_VERSION"
+
+        log "KazeSU version code: $KAZESU_VERSION_CODE"
+        log "KazeSU source commit: $RESOLVED_COMMIT"
+        ;;
+
+    bakasu)
+        KSU_SRC="$KERNEL_DIR/$KSU_DIRNAME"
+
+        resolve_source \
+            "$KSU_SRC" \
+            "$BAKASU_REPO" \
+            "$BAKASU_REF" \
+            "$BAKASU_BRANCH" \
+            branch
+
+        setup_builtin
+        ;;
+
+    esac
+
+# ---------------------------------------------------------
+# Droidspaces integration
+# ---------------------------------------------------------
+
+PATCH_APPLIED_BY_BUILD=0
+cleanup_build_edits() {
+    rm -f "$KERNEL_DIR/drivers/kernelsu"
+    restore_hooks
+    if [ "$PATCH_APPLIED_BY_BUILD" = 1 ]; then
+        git -C "$ROOT" apply --unidiff-zero --reverse --directory=kernel-6.6 \
+            "$ROOT/scripts/patches/droidspaces-fix-sysvipc-kabi.patch"
+    fi
+}
+cleanup_build_edits() {
+    local exit_code=$?
+
+    rm -f "$KERNEL_DIR/drivers/kernelsu" || true
+    restore_hooks || true
+
+    if [ "$PATCH_APPLIED_BY_BUILD" = 1 ]; then
+        if ! git -C "$ROOT" apply --unidiff-zero --reverse \
+            --directory=kernel-6.6 \
+            "$ROOT/scripts/patches/droidspaces-fix-sysvipc-kabi.patch"; then
+            echo "WARNING: DroidSpaces patch cleanup failed; preserving build result."
+        fi
+    fi
+
+    return "$exit_code"
+}
+
+# ---------------------------------------------------------
+# SUSFS integration
+# ---------------------------------------------------------
+
+SUSFS_ACTIVE=0
+
+if [ "$SUSFS_ENABLED" = "true" ]; then
+    case "$KSU" in
+        next|finasu|sukisu|bakasu)
+            SUSFS_ACTIVE=1
+            ;;
+        kazesu)
+            log "SUSFS skipped for KazeSU: integration not supported"
+            ;;
+    esac
+fi
+
+if [ "$SUSFS_ACTIVE" = 1 ]; then
+    log "Preparing SUSFS for $KSU"
+
+    bash "$ROOT/scripts/susfs/prepare_susfs.sh" \
+        "$KERNEL_DIR" "$KSU_SRC" "$KSU"
+fi
+
+# ---------------------------------------------------------
+# NoMount integration
+# ---------------------------------------------------------
+
+if [ "$NOMOUNT_ENABLED" = "true" ]; then
+    log "Applying NoMount kernel integration"
+
+    NOMOUNT_SETUP="$OUT_DIR/nomount-setup.sh"
+    mkdir -p "$OUT_DIR"
+
+    curl -fL --retry 3 --retry-delay 5 \
+        "https://raw.githubusercontent.com/maxsteeel/nomount/${NOMOUNT_REF}/kernel/setup.sh" \
+        -o "$NOMOUNT_SETUP"
+
+    [ -s "$NOMOUNT_SETUP" ] ||
+        die "NoMount setup script download failed"
+
+    chmod +x "$NOMOUNT_SETUP"
+
+    (
+        cd "$KERNEL_DIR"
+        bash "$NOMOUNT_SETUP" "$NOMOUNT_REF"
+    )
+
+    [ -f "$KERNEL_DIR/fs/nomount/Kconfig" ] ||
+        die "NoMount Kconfig missing"
+
+    [ -f "$KERNEL_DIR/fs/nomount/Makefile" ] ||
+        die "NoMount Makefile missing"
+
+    [ -L "$KERNEL_DIR/fs/nomount" ] ||
+        die "NoMount source symlink missing"
+
+    [ -s "$KERNEL_DIR/NoMount/kernel/src/nomount.c" ] ||
+        die "NoMount source file missing"
+
+    grep -q 'config NOMOUNT' "$KERNEL_DIR/fs/nomount/Kconfig" ||
+        die "CONFIG_NOMOUNT definition missing"
+
+    log "NoMount integration verified"
+fi
+
+
+if [ "$DROIDSPACES_ENABLED" = "true" ]; then
+    log "Applying Droidspaces compatibility patch"
+
+    DROIDSPACES_PATCH="$ROOT/scripts/patches/droidspaces-fix-sysvipc-kabi.patch"
+
+    if grep -q 'ANDROID_KABI_USE(6, struct sysv_sem sysvsem)' \
+        "$KERNEL_DIR/include/linux/sched.h"; then
+        log "Droidspaces SYSVIPC ABI patch is already present"
+    else
+        git -C "$ROOT" apply --unidiff-zero --check --directory=kernel-6.6 "$DROIDSPACES_PATCH" ||
+            die "Droidspaces SYSVIPC ABI patch does not apply cleanly to kernel-6.6"
+
+        git -C "$ROOT" apply --unidiff-zero --directory=kernel-6.6 "$DROIDSPACES_PATCH" ||
+            die "Could not apply Droidspaces SYSVIPC ABI patch"
+        PATCH_APPLIED_BY_BUILD=1
+    fi
+
+    grep -q 'ANDROID_KABI_USE(6, struct sysv_sem sysvsem)' \
+        "$KERNEL_DIR/include/linux/sched.h" ||
+        die "Droidspaces SYSVIPC ABI patch verification failed"
+
+    log "Droidspaces SYSVIPC ABI patch applied"
+fi
+
+log "Root flavor: $KSU ($KSU_MODE)"
+log "Performance profile: $PERFORMANCE_PROFILE"
+log "DroidSpaces: $DROIDSPACES_ENABLED"
+
+# ---------------------------------------------------------
+# Build arguments
+# ---------------------------------------------------------
+
+MAKE_ARGS=(
+    -C "$KERNEL_DIR"
+    O="$BUILD_OBJ"
+    ARCH=arm64
+    LLVM=1
+    LLVM_IAS=1
+    CROSS_COMPILE=aarch64-linux-gnu-
+    KCFLAGS="-D__ANDROID_COMMON_KERNEL__"
+    DEVICE_MODULES_REL_DIR="$DM_DIR"
+    LOCALVERSION="$KERNEL_LOCALVERSION"
+    -j"$JOBS"
+)
+
+# KSU_VERSION is a make command-line variable, so it takes precedence over
+# the automatic calculation in SukiSU-Nova/kernel/Makefile and is propagated
+# to recursive kernel make calls through MAKEFLAGS.
+if [ "$KSU" = "sukisu" ]; then
+    [ -n "$SUKISU_VERSION_CODE" ] || \
+        die "SukiSU version code was not resolved"
+
+    MAKE_ARGS+=("KSU_VERSION=$SUKISU_VERSION_CODE")
+    log "SukiSU KSU_VERSION: $SUKISU_VERSION_CODE"
+
+elif [ "$KSU" = "kazesu" ]; then
+    [ -n "$KAZESU_VERSION_CODE" ] || \
+        die "KazeSU version code was not resolved"
+
+    MAKE_ARGS+=("KSU_VERSION=$KAZESU_VERSION_CODE")
+    log "KazeSU KSU_VERSION: $KAZESU_VERSION_CODE"
+fi
+
+if [ "$KSU" = finasu ]; then
+    MAKE_ARGS+=(
+        KSU_REQUIRE_PREINIT=1
+        KSU_EXPECTED_SIZE2=0x02cc
+        KSU_EXPECTED_HASH2=2d89b50aaf1db013c2b6738f973f48b62ea21a3a8d7216bfec3521065d448458
+        KSU_SECOND_SIGNATURE_RELEASE=1
+    )
+fi
+
+export KBUILD_BUILD_USER="${KBUILD_BUILD_USER:-build}"
+export KBUILD_BUILD_HOST="${KBUILD_BUILD_HOST:-a14xm}"
+
+mkdir -p "$BUILD_OBJ" "$DIST"
+
+# ---------------------------------------------------------
+# Configuration fragments
+# ---------------------------------------------------------
+
+FRAGMENTS=(
+    "$KERNEL_DIR/arch/arm64/configs/gki_defconfig"
+    "$DM_DIR/arch/arm64/configs/mediatek-bazel_defconfig"
+    "$DM_DIR/kernel/configs/mt6833_overlay.config"
+    "$DM_DIR/kernel/configs/S96901AA1.config"
+    "$DM_DIR/kernel/configs/S96901AA1_debug.config"
+)
+
+case "$KSU" in
+    finasu)
+        FRAGMENTS+=("$ROOT/scripts/configs/finasu.config")
+        ;;
+    sukisu)
+        FRAGMENTS+=("$ROOT/scripts/configs/sukisu.config")
+        ;;
+    kazesu)
+        FRAGMENTS+=("$ROOT/scripts/configs/kazesu.configs")
+        ;;
+    next)
+        FRAGMENTS+=("$ROOT/scripts/configs/ksu.config")
+        ;;
+  bakasu)
+        FRAGMENTS+=("$ROOT/scripts/configs/bakasu.config")
+        ;;
+esac
+
+FRAGMENTS+=("$ROOT/scripts/configs/mountify.config")
+if [ "$SUSFS_ACTIVE" = 1 ]; then
+    FRAGMENTS+=("$ROOT/scripts/configs/susfs.config")
+
+    if [ "$KSU" = "bakasu" ]; then
+        FRAGMENTS+=("$ROOT/scripts/configs/bakasu-susfs.config")
+    fi
+fi
+
+if [ "$NOMOUNT_ENABLED" = "true" ]; then
+    FRAGMENTS+=("$ROOT/scripts/configs/nomount.config")
+fi
+[ "$PERFORMANCE_PROFILE" = "performance" ] &&
+    FRAGMENTS+=("$ROOT/scripts/configs/performance.config")
+FRAGMENTS+=("$DROIDSPACES_CONFIG")
+
+for fragment in "${FRAGMENTS[@]}"; do
+    [ -f "$fragment" ] || die "Config fragment not found: $fragment"
+done
+
+log "Generating kernel configuration"
+printf 'Selected root fragment: %s\n' "${FRAGMENTS[5]}"
+printf 'Performance profile: %s\n' "$PERFORMANCE_PROFILE"
+printf 'DroidSpaces config: %s\n' "$DROIDSPACES_CONFIG"
+
+KCONFIG_CONFIG="$BUILD_OBJ/.config" \
+    "$KERNEL_DIR/scripts/kconfig/merge_config.sh" \
+    -m -O "$BUILD_OBJ" "${FRAGMENTS[@]}" >/dev/null
+
+make "${MAKE_ARGS[@]}" olddefconfig >/dev/null
+
+# ---------------------------------------------------------
+# Configuration verification
+# ---------------------------------------------------------
+
+log "Validating kernel configuration"
+
+bash "$ROOT/scripts/check_kernel_config.sh" \
+    "$BUILD_OBJ/.config" "$KSU" "$SUSFS_ACTIVE" "$NOMOUNT_ENABLED"
+bash "$ROOT/scripts/verify_droidspaces_config.sh" \
+    "$BUILD_OBJ/.config" "$DROIDSPACES_ENABLED"
+
+check_cfg() {
+    local got
+
+    got=$("$KERNEL_DIR/scripts/config" \
+        --file "$BUILD_OBJ/.config" --state "$1")
+
+    [ "$got" = "$2" ] || \
+        die "CONFIG_$1=$got (expected $2)"
+}
+
+if [ "$PERFORMANCE_PROFILE" = "performance" ]; then
+    log "Verifying performance_profile settings"
+    for cfg in CPU_FREQ_GOV_SCHEDUTIL CPU_FREQ_GOV_PERFORMANCE PSI \
+        UCLAMP_TASK UCLAMP_TASK_GROUP SCHEDSTATS; do
+        check_cfg "$cfg" y
+    done
+fi
+
+check_cfg MODVERSIONS y
+check_cfg KPROBES y
+
+check_cfg OVERLAY_FS y
+check_cfg TMPFS_XATTR y
+check_cfg TMPFS_POSIX_ACL y
+
+case "$KSU" in
+    finasu)
+        check_cfg KSU y
+        check_cfg KALLSYMS_ALL y
+        check_cfg EXT4_FS y
+        check_cfg HEADERS_INSTALL y
+        check_cfg SECURITY_DEFEX n
+
+        ;;
+
+    sukisu)
+        check_cfg KSU y
+        check_cfg SECURITY_DEFEX n
+
+        ;;
+
+    kazesu)
+        check_cfg KSU y
+        check_cfg KPM y
+        check_cfg KALLSYMS_ALL y
+        check_cfg SECURITY_DEFEX n
+        ;;
+
+    next)
+        check_cfg KSU y
+        check_cfg SECURITY_DEFEX n
+
+        ;;
+
+  bakasu)
+        check_cfg KSU y
+
+        if [ "$SUSFS_ACTIVE" = 1 ]; then
+            check_cfg KSU_TRACEPOINT_HOOK n
+        else
+            check_cfg KSU_TRACEPOINT_HOOK y
+        fi
+
+        check_cfg KALLSYMS_ALL y
+        check_cfg KPROBES y
+        check_cfg EXT4_FS y
+        check_cfg SECURITY_DEFEX n
+        ;;
+esac
+
+# ---------------------------------------------------------
+# Config-only mode
+# ---------------------------------------------------------
+
+if [ "${CONFIG_ONLY:-0}" = 1 ]; then
+    cp "$BUILD_OBJ/.config" "$DIST/kernel.config"
+    log "CONFIG_ONLY=1: configuration generated"
+    exit 0
+fi
+
+# ---------------------------------------------------------
+# Kernel build
+# ---------------------------------------------------------
+
+log "Building Image with $JOBS jobs"
+
+make "${MAKE_ARGS[@]}" Image Image.gz
+
+cp "$BUILD_OBJ/arch/arm64/boot/Image" "$DIST/"
+cp "$BUILD_OBJ/arch/arm64/boot/Image.gz" "$DIST/"
+cp "$BUILD_OBJ/.config" "$DIST/kernel.config"
+cp "$BUILD_OBJ/System.map" "$DIST/"
+
+if command -v lz4 >/dev/null; then
+    lz4 -f -l -12 --favor-decSpeed \
+        "$DIST/Image" "$DIST/Image.lz4" >/dev/null
+fi
+
+RELEASE="$(cat "$BUILD_OBJ/include/config/kernel.release")"
+echo "$RELEASE" > "$DIST/kernel.release"
+
+# ---------------------------------------------------------
+# Build manifest (optional)
+# ---------------------------------------------------------
+
+if [ "${GENERATE_MANIFEST:-1}" = "1" ]; then
+    MANAGER_INFO="$(bash "$ROOT/scripts/resolve_manager_version.sh" "$ROOT" "$KSU")"
+    while IFS='=' read -r key value; do
+        case "$key" in
+            ROOT_VERSION) KSU_VERSION="$value" ;;
+            ROOT_COMMIT) KSU_COMMIT="$value" ;;
+        esac
+    done <<< "$MANAGER_INFO"
+
+    get_revision() {
+        local dir="$1"
+
+        if git -C "$dir" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            git -C "$dir" rev-parse HEAD
+        else
+            echo "unknown"
+        fi
+    }
+
+    {
+        echo "Device: Samsung Galaxy A14 5G"
+        echo "Model: SM-A146P"
+        echo "Platform: MT6833"
+        echo "Android target: 15"
+        echo "Kernel target: 6.6"
+        echo "Kernel version metadata: $KERNEL_VERSION"
+        echo "Kernel source version before metadata override: $KERNEL_SOURCE_VERSION"
+        echo "Root flavor: $KSU"
+        echo "Root version: $KSU_VERSION"
+
+        if [ "$KSU" = "sukisu" ]; then
+            echo "SukiSU kernel version code: $SUKISU_VERSION_CODE"
+        elif [ "$KSU" = "kazesu" ]; then
+            echo "KazeSU kernel/Manager expected version code: $KAZESU_VERSION_CODE"
+        fi
+
+        echo "Root source revision: $KSU_COMMIT"
+        echo "Performance profile: $PERFORMANCE_PROFILE"
+        echo "DroidSpaces enabled: $DROIDSPACES_ENABLED"
+        echo "SUSFS enabled: $SUSFS_ACTIVE"
+        echo "NoMount enabled: $NOMOUNT_ENABLED"
+        echo "Kernel release: $RELEASE"
+        echo "Kernel source revision: $(get_revision "$KERNEL_DIR")"
+        echo "Device modules revision: $(get_revision "$DM_DIR")"
+        echo "Compiler: $(clang --version | head -n1)"
+        echo "Build date UTC: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "GitHub run number: ${GITHUB_RUN_NUMBER:-local}"
+        echo "GitHub run attempt: ${GITHUB_RUN_ATTEMPT:-local}"
+        echo "Config SHA256:"
+        sha256sum "$BUILD_OBJ/.config"
+
+    } > "$DIST/build-manifest.txt"
+
+    log "Build manifest generated: $DIST/build-manifest.txt"
+
+else
+    rm -f "$DIST/build-manifest.txt"
+    log "Build manifest generation disabled"
+fi
+
+log "Build completed successfully"
