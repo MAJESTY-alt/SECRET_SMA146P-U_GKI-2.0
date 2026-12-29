@@ -160,6 +160,9 @@ grep -q '^CONFIG_DEFAULT_TCP_CONG="bbr"$' "$config"
 config="$(run_case fq false false false false false false false false false false false true)"
 assert_state "$config" NET_SCHED y
 assert_state "$config" NET_SCH_FQ y
+assert_state "$config" NET_SCH_DEFAULT y
+assert_state "$config" DEFAULT_FQ y
+grep -q '^CONFIG_DEFAULT_NET_SCH="fq"$' "$config"
 
 # Compiler -O2
 config="$(run_case compiler-o2)"
