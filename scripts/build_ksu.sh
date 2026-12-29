@@ -154,7 +154,7 @@ log "Kernel source tree and Git commit are unchanged"
 # Kernel branding
 # ---------------------------------------------------------
 
-KERNEL_LOCALVERSION="-android15-8-A146PXXULEZJ3-dirty-MAJESTY"
+KERNEL_LOCALVERSION="-A146PXXSMEZK1-dirty-MIKU"
 
 log "Kernel source commit: $KERNEL_COMMIT"
 log "Kernel source status: ${KERNEL_DIRTY:-clean}"
