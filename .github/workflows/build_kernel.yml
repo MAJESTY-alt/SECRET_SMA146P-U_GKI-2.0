@@ -52,6 +52,12 @@ on:
         default: true
         required: true
 
+      zram:
+        description: Enable built-in ZRAM and ZSMALLOC
+        type: boolean
+        default: true
+        required: true
+      
       iosched_bfq:
         description: Enable BFQ I/O
         type: boolean
@@ -198,6 +204,7 @@ jobs:
           LRU_GEN_DEFAULT_ENABLED: ${{ inputs.lru_gen_enabled }}
           ZRAM_LZ4_ENABLED: ${{ inputs.zram_lz4 }}
           ZRAM_ZSTD_ENABLED: ${{ inputs.zram_zstd }}
+          ZRAM_ENABLED: ${{ inputs.zram }}
           IOSCHED_BFQ_ENABLED: ${{ inputs.iosched_bfq }}
           MQ_IOSCHED_KYBER_ENABLED: ${{ inputs.mq_iosched_kyber }}
           MQ_IOSCHED_DEADLINE_ENABLED: ${{ inputs.mq_iosched_deadline }}
