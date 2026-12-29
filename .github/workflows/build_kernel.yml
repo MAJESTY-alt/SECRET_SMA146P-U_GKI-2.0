@@ -11,115 +11,115 @@ on:
         required: true
      
       susfs:
-        description: Enable SUSFS
+        description: SUSFS
         type: boolean
         default: true
         required: true
 
       nomount:
-        description: Enable NoMount
+        description: NoMount
         type: boolean
         default: true
         required: true      
 
       droidspaces:
-        description: Enable DroidSpaces
+        description: DroidSpaces
         type: boolean
         default: true
         required: true   
 
       lru_gen:
-        description: Enable Multi-Gen
+        description: Multi-Gen
         type: boolean
         default: true
         required: true
 
       lru_gen_enabled:
-        description: Enable Multi-Gen LRU
+        description: Multi-Gen LRU
         type: boolean
         default: true 
         required: true
 
       zram_lz4:
-        description: Enable ZRAM LZ4
+        description: ZRAM LZ4
         type: boolean
         default: true
         required: true
 
       zram_zstd:
-        description: Enable ZRAM ZSTD
+        description: ZRAM ZSTD
         type: boolean
         default: true
         required: true
 
       zram:
-        description: Enable built-in ZRAM and ZSMALLOC
+        description: ZRAM and ZSMALLOC
         type: boolean
         default: true
         required: true
       
       iosched_bfq:
-        description: Enable BFQ I/O
+        description: BFQ I/O
         type: boolean
         default: true
         required: true
 
       mq_iosched_kyber:
-        description: Enable Kyber I/O
+        description: Kyber I/O
         type: boolean
         default: true
         required: true
 
       mq_iosched_deadline:
-        description: Enable MQ-deadline I/O
+        description: MQ-deadline I/O
         type: boolean
         default: true
         required: true
 
       schedstats:
-        description: Enable scheduler
+        description: scheduler
         type: boolean
         default: true
         required: true
 
       hz_1000:
-        description: Enable 1000Hz
+        description: 1000Hz
         type: boolean
         default: true
         required: true
 
       preempt:
-        description: Enable full kernel
+        description: full kernel
         type: boolean
         default: true
         required: true
 
       tcp_bbr:
-        description: Enable BBR TCP
+        description: BBR TCP
         type: boolean
         default: true
         required: true
 
       net_sch_fq:
-        description: Enable Fair
+        description: Fair
         type: boolean
         default: true
         required: true
 
       compiler_o2:
-        description: Use compiler optimization
+        description: compiler optimization
         type: boolean
         default: true
         required: true
       
       config_only:
-        description: kernel.config only
+        description: config_only
         type: boolean
         default: false
         required: true
 
       generate_manifest:
-        description: upload build-manifest.txt
+        description: upload build_manifest
         type: boolean
         default: false
         required: true
