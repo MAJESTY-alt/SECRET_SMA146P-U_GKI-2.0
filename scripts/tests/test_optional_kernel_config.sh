@@ -95,8 +95,7 @@ for symbol in LRU_GEN LRU_GEN_ENABLED CRYPTO_LZ4 CRYPTO_ZSTD IOSCHED_BFQ \
 done
 
 for symbol in ZRAM ZSMALLOC; do
-    assert_state "$baseline_config" "$symbol" \
-        "$("$KERNEL_DIR/scripts/config" --file "$BASE_CONFIG" --state "$symbol")"
+    assert_state "$baseline_config" "$symbol" y
 done
 
 assert_state "$baseline_config" SCHEDSTATS n
