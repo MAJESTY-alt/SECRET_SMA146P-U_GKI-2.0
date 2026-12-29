@@ -164,8 +164,10 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev lz4 cpio dwarves \
-          python3 git curl zip unzip kmod binutils-aarch64-linux-gnu ccache
+          sudo apt-get update
+          sudo apt-get install -y -qq \
+            bc bison flex libssl-dev libelf-dev lz4 cpio dwarves \
+            python3 git curl zip unzip kmod binutils-aarch64-linux-gnu ccache
 
       - name: Cache AOSP Clang
         id: clang-cache
@@ -257,7 +259,7 @@ jobs:
 
       - name: Show ccache statistics
         if: always()
-        run: ccache -s
+        run: ccache -s || true
           
       - name: Upload configuration-only output
         if: ${{ success() && inputs.config_only }}
