@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       root_flavor:
-        description: Select wifu
+        description: Select Kernel
         type: choice
         options: [ksun, finasu, sukisu, kazesu, bakasu, all]
         default: all
