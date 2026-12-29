@@ -224,6 +224,15 @@ if [[ "$MODE" == "apply" ]]; then
         set_state CC_OPTIMIZE_FOR_SIZE y
     fi
 
+        # Keep ZRAM and ZSMALLOC built into the kernel.
+    for symbol in ZRAM ZSMALLOC; do
+        kconfig_symbol_exists "$symbol" || {
+            echo "ERROR: Required built-in CONFIG_${symbol} is unavailable." >&2
+            exit 1
+        }
+        set_state "$symbol" y
+    done
+
     # Avoid optional MGLRU statistics overhead.
     if kconfig_symbol_exists LRU_GEN_STATS; then
         set_state LRU_GEN_STATS n
@@ -325,10 +334,16 @@ if kconfig_symbol_exists LRU_GEN_STATS; then
 fi
 
 for symbol in ZRAM ZSMALLOC; do
-    if kconfig_symbol_exists "$symbol"; then
-        printf '%-22s %-10s %-18s %s\n' \
-            "$symbol" false "$(get_state "$symbol")" unchanged
+    state="$(get_state "$symbol")"
+    status="built-in"
+
+    if [[ "$state" != "y" ]]; then
+        status="ERROR: expected built-in"
+        unavailable=1
     fi
+
+    printf '%-22s %-10s %-18s %s\n' \
+        "$symbol" true "$state" "$status"
 done
 
 if [[ "$unavailable" -ne 0 ]]; then
