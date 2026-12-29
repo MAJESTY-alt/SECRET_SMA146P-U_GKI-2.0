@@ -266,9 +266,11 @@ jobs:
           test -n "$ROOT_COMMIT"
                     KREL="$(cat out/dist/kernel.release)"
 
-          AK3_FILENAME="$(
+            AK3_FILENAME="$(
             bash scripts/resolve_anykernel_filename.sh \
-              "$ROOT_LABEL" "$ROOT_VERSION" "$KREL"
+              "$ROOT_LABEL" "$ROOT_VERSION" "$KREL" \
+              "${{ inputs.susfs }}" \
+              "${{ inputs.nomount }}"
           )"
 
           {
