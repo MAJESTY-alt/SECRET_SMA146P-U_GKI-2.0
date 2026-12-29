@@ -193,6 +193,19 @@ if [[ "$MODE" == "apply" ]]; then
 
         set_state NET_SCHED y
         set_state NET_SCH_FQ y
+
+        kconfig_symbol_exists NET_SCH_DEFAULT || {
+            echo "ERROR: CONFIG_NET_SCH_DEFAULT is unavailable." >&2
+            exit 1
+        }
+
+        kconfig_symbol_exists DEFAULT_FQ || {
+            echo "ERROR: CONFIG_DEFAULT_FQ is unavailable." >&2
+            exit 1
+        }
+
+        set_state NET_SCH_DEFAULT y
+        set_state DEFAULT_FQ y
     fi
 
     # Compiler optimization choice.
@@ -321,6 +334,27 @@ done
 if [[ "$unavailable" -ne 0 ]]; then
     echo "ERROR: One or more requested optional features are unavailable; refusing to build." >&2
     exit 1
+fi
+
+# Verify FQ is selected as the kernel default.
+if [[ "${requested[11]}" == "true" ]]; then
+    for symbol in NET_SCHED NET_SCH_FQ NET_SCH_DEFAULT DEFAULT_FQ; do
+        state="$(get_state "$symbol")"
+
+        if [[ "$state" != "y" ]]; then
+            echo "ERROR: CONFIG_${symbol} did not resolve to y." >&2
+            unavailable=1
+        fi
+    done
+
+    default_qdisc="$(sed -n 's/^CONFIG_DEFAULT_NET_SCH=//p' "$CONFIG_FILE")"
+
+    if [[ "$default_qdisc" != '"fq"' ]]; then
+        echo "ERROR: Expected default qdisc fq, found ${default_qdisc:-undefined}." >&2
+        unavailable=1
+    else
+        echo "Verified CONFIG_DEFAULT_NET_SCH=\"fq\""
+    fi
 fi
 
 echo "All requested optional kernel features resolved successfully."
