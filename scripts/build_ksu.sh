@@ -57,6 +57,14 @@ OUT_DIR="${OUT_DIR:-$ROOT/out}"
 DROIDSPACES_ENABLED="${DROIDSPACES_ENABLED:-true}"
 DROIDSPACES_CONFIG="${DROIDSPACES_CONFIG:-$OUT_DIR/droidspaces.config}"
 PERFORMANCE_PROFILE="${PERFORMANCE_PROFILE:-performance}"
+LRU_GEN_ENABLED="${LRU_GEN_ENABLED:-false}"
+LRU_GEN_DEFAULT_ENABLED="${LRU_GEN_DEFAULT_ENABLED:-false}"
+ZRAM_LZ4_ENABLED="${ZRAM_LZ4_ENABLED:-false}"
+ZRAM_ZSTD_ENABLED="${ZRAM_ZSTD_ENABLED:-false}"
+IOSCHED_BFQ_ENABLED="${IOSCHED_BFQ_ENABLED:-false}"
+MQ_IOSCHED_KYBER_ENABLED="${MQ_IOSCHED_KYBER_ENABLED:-false}"
+MQ_IOSCHED_DEADLINE_ENABLED="${MQ_IOSCHED_DEADLINE_ENABLED:-false}"
+SCHEDSTATS_ENABLED="${SCHEDSTATS_ENABLED:-false}"
 SUSFS_ENABLED="${SUSFS_ENABLED:-true}"
 NOMOUNT_ENABLED="${NOMOUNT_ENABLED:-true}"
 SUSFS_REF="${SUSFS_REF:-f98f08223bbf469cc0a1542166383d253557fc32}"
@@ -698,6 +706,12 @@ KCONFIG_CONFIG="$BUILD_OBJ/.config" \
 
 make "${MAKE_ARGS[@]}" olddefconfig >/dev/null
 
+bash "$ROOT/scripts/configure_optional_kernel_features.sh" apply \
+    "$KERNEL_DIR" "$BUILD_OBJ/.config"
+make "${MAKE_ARGS[@]}" olddefconfig >/dev/null
+bash "$ROOT/scripts/configure_optional_kernel_features.sh" report \
+    "$KERNEL_DIR" "$BUILD_OBJ/.config"
+
 # ---------------------------------------------------------
 # Configuration verification
 # ---------------------------------------------------------
@@ -722,7 +736,7 @@ check_cfg() {
 if [ "$PERFORMANCE_PROFILE" = "performance" ]; then
     log "Verifying performance_profile settings"
     for cfg in CPU_FREQ_GOV_SCHEDUTIL CPU_FREQ_GOV_PERFORMANCE PSI \
-        UCLAMP_TASK UCLAMP_TASK_GROUP SCHEDSTATS; do
+        UCLAMP_TASK UCLAMP_TASK_GROUP; do
         check_cfg "$cfg" y
     done
 fi
