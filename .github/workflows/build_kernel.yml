@@ -164,9 +164,8 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          sudo apt-get update -qq
           sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev lz4 cpio dwarves \
-            python3 git curl zip unzip kmod binutils-aarch64-linux-gnu
+          python3 git curl zip unzip kmod binutils-aarch64-linux-gnu ccache
 
       - name: Cache AOSP Clang
         id: clang-cache
