@@ -26,18 +26,6 @@ on:
         description: Enable DroidSpaces
         type: boolean
         default: true
-        required: true
-
-      config_only:
-        description: kernel.config only
-        type: boolean
-        default: false
-        required: true
-
-      generate_manifest:
-        description: upload build-manifest.txt
-        type: boolean
-        default: false
         required: true   
 
       lru_gen:
@@ -88,6 +76,18 @@ on:
         default: true
         required: true
 
+      config_only:
+        description: kernel.config only
+        type: boolean
+        default: false
+        required: true
+
+      generate_manifest:
+        description: upload build-manifest.txt
+        type: boolean
+        default: false
+        required: true
+      
       performance_profile:
         description: Kernel performance profile
         type: choice
