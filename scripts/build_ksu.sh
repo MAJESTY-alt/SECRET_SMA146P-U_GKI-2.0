@@ -735,8 +735,10 @@ check_cfg() {
 
 if [ "$PERFORMANCE_PROFILE" = "performance" ]; then
     log "Verifying performance_profile settings"
-    for cfg in CPU_FREQ_GOV_SCHEDUTIL CPU_FREQ_GOV_PERFORMANCE PSI \
-        UCLAMP_TASK UCLAMP_TASK_GROUP; do
+    for cfg in CPU_FREQ_DEFAULT_GOV_SCHEDUTIL \
+    CPU_FREQ_GOV_SCHEDUTIL \
+    CPU_FREQ_GOV_PERFORMANCE \
+    PSI UCLAMP_TASK UCLAMP_TASK_GROUP; do
         check_cfg "$cfg" y
     done
 fi
