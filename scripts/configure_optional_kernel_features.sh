@@ -179,9 +179,19 @@ if [[ "$MODE" == "apply" ]]; then
         set_state DEFAULT_BBR y
     fi
 
-    # Fair Queue scheduler
-    if [[ "${requested[11]}" == "true" ]] &&
-        kconfig_symbol_exists NET_SCH_FQ; then
+        # Fair Queue scheduler
+    if [[ "${requested[11]}" == "true" ]]; then
+        kconfig_symbol_exists NET_SCHED || {
+            echo "ERROR: CONFIG_NET_SCHED is unavailable." >&2
+            exit 1
+        }
+
+        kconfig_symbol_exists NET_SCH_FQ || {
+            echo "ERROR: CONFIG_NET_SCH_FQ is unavailable." >&2
+            exit 1
+        }
+
+        set_state NET_SCHED y
         set_state NET_SCH_FQ y
     fi
 
