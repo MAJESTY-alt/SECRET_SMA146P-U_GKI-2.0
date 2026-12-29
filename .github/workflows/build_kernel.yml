@@ -255,6 +255,10 @@ jobs:
             fi
           fi
 
+      - name: Show ccache statistics
+        if: always()
+        run: ccache -s
+          
       - name: Upload configuration-only output
         if: ${{ success() && inputs.config_only }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
