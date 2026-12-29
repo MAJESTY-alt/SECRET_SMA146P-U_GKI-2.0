@@ -26,8 +26,9 @@ grep -q '^CONFIG_HEADERS_INSTALL=y$' "$ROOT/scripts/configs/finasu.config"
 grep -q '^CONFIG_KPROBES=y$' "$ROOT/scripts/configs/sukisu.config"
 grep -q '^CONFIG_KPM=y$' "$ROOT/scripts/configs/kazesu.configs"
 grep -q '^CONFIG_KALLSYMS_ALL=y$' "$ROOT/scripts/configs/bakasu.config"
+grep -q '^CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y$' "$ROOT/scripts/configs/performance.config"
 grep -q '^CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y$' "$ROOT/scripts/configs/performance.config"
-grep -q '^CONFIG_SCHEDSTATS=y$' "$ROOT/scripts/configs/performance.config"
+grep -q '^# CONFIG_SCHEDSTATS is not set$' "$ROOT/scripts/configs/performance.config"
 
 for flavor in next finasu sukisu kazesu bakasu; do
     config="$TMP_DIR/$flavor.config"
