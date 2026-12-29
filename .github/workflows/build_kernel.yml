@@ -46,7 +46,55 @@ on:
         options: [balanced, performance, none]
         default: balanced
         required: true
-      
+
+      lru_gen:
+        description: Enable Multi-Gen LRU support
+        type: boolean
+        default: false
+        required: true
+
+      lru_gen_enabled:
+        description: Enable Multi-Gen LRU by default (requires Multi-Gen LRU)
+        type: boolean
+        default: false
+        required: true
+
+      zram_lz4:
+        description: Enable ZRAM LZ4 compression support
+        type: boolean
+        default: false
+        required: true
+
+      zram_zstd:
+        description: Enable ZRAM ZSTD compression support
+        type: boolean
+        default: false
+        required: true
+
+      iosched_bfq:
+        description: Enable BFQ I/O scheduler
+        type: boolean
+        default: false
+        required: true
+
+      mq_iosched_kyber:
+        description: Enable Kyber I/O scheduler
+        type: boolean
+        default: false
+        required: true
+
+      mq_iosched_deadline:
+        description: Enable MQ-deadline I/O scheduler
+        type: boolean
+        default: false
+        required: true
+
+      schedstats:
+        description: Enable scheduler statistics
+        type: boolean
+        default: false
+        required: true
+
   
 permissions:
   contents: read
@@ -104,6 +152,7 @@ jobs:
         run: |
           bash scripts/tests/test_build_config_assets.sh
           bash scripts/tests/test_droidspaces_patch.sh
+          bash scripts/tests/test_optional_kernel_config.sh
 
       - name: Build kernel
         env:
@@ -115,6 +164,14 @@ jobs:
           DROIDSPACES_ENABLED: ${{ github.event_name != 'workflow_dispatch' || inputs.droidspaces }}
           DROIDSPACES_CONFIG: out/droidspaces.config
           PERFORMANCE_PROFILE: ${{ inputs.performance_profile || 'performance' }}
+          LRU_GEN_ENABLED: ${{ inputs.lru_gen }}
+          LRU_GEN_DEFAULT_ENABLED: ${{ inputs.lru_gen_enabled }}
+          ZRAM_LZ4_ENABLED: ${{ inputs.zram_lz4 }}
+          ZRAM_ZSTD_ENABLED: ${{ inputs.zram_zstd }}
+          IOSCHED_BFQ_ENABLED: ${{ inputs.iosched_bfq }}
+          MQ_IOSCHED_KYBER_ENABLED: ${{ inputs.mq_iosched_kyber }}
+          MQ_IOSCHED_DEADLINE_ENABLED: ${{ inputs.mq_iosched_deadline }}
+          SCHEDSTATS_ENABLED: ${{ inputs.schedstats }}
           CONFIG_ONLY: ${{ inputs.config_only && '1' || '0' }}
           GENERATE_MANIFEST: ${{ inputs.generate_manifest && '1' || '0' }}
         run: |
