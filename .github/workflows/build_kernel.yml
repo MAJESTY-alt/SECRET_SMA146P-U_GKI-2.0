@@ -38,61 +38,61 @@ on:
         description: upload build-manifest.txt
         type: boolean
         default: false
+        required: true   
+
+      lru_gen:
+        description: Enable Multi-Gen
+        type: boolean
+        default: true
         required: true
-      
+
+      lru_gen_enabled:
+        description: Enable Multi-Gen LRU
+        type: boolean
+        default: true 
+        required: true
+
+      zram_lz4:
+        description: Enable ZRAM LZ4
+        type: boolean
+        default: true
+        required: true
+
+      zram_zstd:
+        description: Enable ZRAM ZSTD
+        type: boolean
+        default: true
+        required: true
+
+      iosched_bfq:
+        description: Enable BFQ I/O
+        type: boolean
+        default: true
+        required: true
+
+      mq_iosched_kyber:
+        description: Enable Kyber I/O
+        type: boolean
+        default: true
+        required: true
+
+      mq_iosched_deadline:
+        description: Enable MQ-deadline I/O
+        type: boolean
+        default: true
+        required: true
+
+      schedstats:
+        description: Enable scheduler
+        type: boolean
+        default: true
+        required: true
+
       performance_profile:
         description: Kernel performance profile
         type: choice
         options: [balanced, performance, none]
         default: balanced
-        required: true
-
-      lru_gen:
-        description: Enable Multi-Gen LRU support
-        type: boolean
-        default: false
-        required: true
-
-      lru_gen_enabled:
-        description: Enable Multi-Gen LRU by default (requires Multi-Gen LRU)
-        type: boolean
-        default: false
-        required: true
-
-      zram_lz4:
-        description: Enable ZRAM LZ4 compression support
-        type: boolean
-        default: false
-        required: true
-
-      zram_zstd:
-        description: Enable ZRAM ZSTD compression support
-        type: boolean
-        default: false
-        required: true
-
-      iosched_bfq:
-        description: Enable BFQ I/O scheduler
-        type: boolean
-        default: false
-        required: true
-
-      mq_iosched_kyber:
-        description: Enable Kyber I/O scheduler
-        type: boolean
-        default: false
-        required: true
-
-      mq_iosched_deadline:
-        description: Enable MQ-deadline I/O scheduler
-        type: boolean
-        default: false
-        required: true
-
-      schedstats:
-        description: Enable scheduler statistics
-        type: boolean
-        default: false
         required: true
 
   
