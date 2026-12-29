@@ -76,6 +76,36 @@ on:
         default: true
         required: true
 
+      hz_1000:
+        description: Enable 1000Hz timer frequency
+        type: boolean
+        default: false
+        required: true
+
+      preempt:
+        description: Enable full kernel preemption
+        type: boolean
+        default: false
+        required: true
+
+      tcp_bbr:
+        description: Enable BBR TCP congestion control
+        type: boolean
+        default: false
+        required: true
+
+      net_sch_fq:
+        description: Enable Fair Queue network scheduler
+        type: boolean
+        default: false
+        required: true
+
+      compiler_o2:
+        description: Use compiler optimization -O2 (off selects -Os)
+        type: boolean
+        default: true
+        required: true
+      
       config_only:
         description: kernel.config only
         type: boolean
@@ -172,6 +202,11 @@ jobs:
           MQ_IOSCHED_KYBER_ENABLED: ${{ inputs.mq_iosched_kyber }}
           MQ_IOSCHED_DEADLINE_ENABLED: ${{ inputs.mq_iosched_deadline }}
           SCHEDSTATS_ENABLED: ${{ inputs.schedstats }}
+          HZ_1000_ENABLED: ${{ inputs.hz_1000 }}
+          PREEMPT_ENABLED: ${{ inputs.preempt }}
+          TCP_BBR_ENABLED: ${{ inputs.tcp_bbr }}
+          NET_SCH_FQ_ENABLED: ${{ inputs.net_sch_fq }}
+          COMPILER_O2_ENABLED: ${{ inputs.compiler_o2 }}                   
           CONFIG_ONLY: ${{ inputs.config_only && '1' || '0' }}
           GENERATE_MANIFEST: ${{ inputs.generate_manifest && '1' || '0' }}
         run: |
