@@ -351,15 +351,19 @@ if [[ "$unavailable" -ne 0 ]]; then
     exit 1
 fi
 
-# Verify FQ is selected as the kernel default.
+# Verify and report FQ default selection.
 if [[ "${requested[11]}" == "true" ]]; then
     for symbol in NET_SCHED NET_SCH_FQ NET_SCH_DEFAULT DEFAULT_FQ; do
         state="$(get_state "$symbol")"
+        status="OK"
 
         if [[ "$state" != "y" ]]; then
-            echo "ERROR: CONFIG_${symbol} did not resolve to y." >&2
+            status="ERROR: expected y"
             unavailable=1
         fi
+
+        printf '%-22s %-10s %-18s %s\n' \
+            "$symbol" true "$state" "$status"
     done
 
     default_qdisc="$(sed -n 's/^CONFIG_DEFAULT_NET_SCH=//p' "$CONFIG_FILE")"
@@ -368,8 +372,14 @@ if [[ "${requested[11]}" == "true" ]]; then
         echo "ERROR: Expected default qdisc fq, found ${default_qdisc:-undefined}." >&2
         unavailable=1
     else
-        echo "Verified CONFIG_DEFAULT_NET_SCH=\"fq\""
+        printf '%-22s %-10s %-18s %s\n' \
+            DEFAULT_NET_SCH true "$default_qdisc" OK
     fi
+fi
+
+if [[ "$unavailable" -ne 0 ]]; then
+    echo "ERROR: One or more requested optional features failed verification." >&2
+    exit 1
 fi
 
 echo "All requested optional kernel features resolved successfully."
