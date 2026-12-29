@@ -35,6 +35,7 @@ options=(
     tcp_bbr
     net_sch_fq
     compiler_o2
+    zram
 )
 
 symbols=(
@@ -51,6 +52,7 @@ symbols=(
     TCP_CONG_BBR
     NET_SCH_FQ
     CC_OPTIMIZE_FOR_PERFORMANCE
+    ZRAM
 )
 
 requested=(
@@ -67,6 +69,7 @@ requested=(
     "${TCP_BBR_ENABLED:-false}"
     "${NET_SCH_FQ_ENABLED:-false}"
     "${COMPILER_O2_ENABLED:-true}"
+    "${ZRAM_ENABLED:-true}"
 )
 
 for value in "${requested[@]}"; do
@@ -224,14 +227,21 @@ if [[ "$MODE" == "apply" ]]; then
         set_state CC_OPTIMIZE_FOR_SIZE y
     fi
 
-        # Keep ZRAM and ZSMALLOC built into the kernel.
+        # ZRAM and ZSMALLOC
+if [[ "${requested[13]}" == "true" ]]; then
     for symbol in ZRAM ZSMALLOC; do
         kconfig_symbol_exists "$symbol" || {
-            echo "ERROR: Required built-in CONFIG_${symbol} is unavailable." >&2
+            echo "ERROR: Required CONFIG_${symbol} is unavailable." >&2
             exit 1
         }
         set_state "$symbol" y
     done
+else
+    for symbol in ZRAM ZSMALLOC; do
+        kconfig_symbol_exists "$symbol" || continue
+        set_state "$symbol" n
+    done
+fi
 
     # Avoid optional MGLRU statistics overhead.
     if kconfig_symbol_exists LRU_GEN_STATS; then
