@@ -77,31 +77,31 @@ on:
         required: true
 
       hz_1000:
-        description: Enable 1000Hz timer frequency
+        description: Enable 1000Hz
         type: boolean
-        default: false
+        default: true
         required: true
 
       preempt:
-        description: Enable full kernel preemption
+        description: Enable full kernel
         type: boolean
-        default: false
+        default: true
         required: true
 
       tcp_bbr:
-        description: Enable BBR TCP congestion control
+        description: Enable BBR TCP
         type: boolean
-        default: false
+        default: true
         required: true
 
       net_sch_fq:
-        description: Enable Fair Queue network scheduler
+        description: Enable Fair
         type: boolean
-        default: false
+        default: true
         required: true
 
       compiler_o2:
-        description: Use compiler optimization -O2 (off selects -Os)
+        description: Use compiler optimization
         type: boolean
         default: true
         required: true
