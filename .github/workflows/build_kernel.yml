@@ -207,6 +207,8 @@ jobs:
           bash scripts/tests/test_build_config_assets.sh
           bash scripts/tests/test_droidspaces_patch.sh
           bash scripts/tests/test_optional_kernel_config.sh
+          bash scripts/tests/test_package_build_output.sh
+          bash -n scripts/repack_boot_img.sh scripts/package_build_output.sh
 
       - name: Build kernel
         env:
@@ -318,6 +320,20 @@ jobs:
           echo "Root source commit: $ROOT_COMMIT"
           echo "AnyKernel output: $AK3_FILENAME"
 
+      - name: Install Android boot-image tool
+        if: ${{ success() && !inputs.config_only }}
+        run: |
+          set -euo pipefail
+          magisk_version="v31.1"
+          apk="Magisk-${magisk_version}.apk"
+          curl -fL --retry 5 --retry-delay 10 \
+            "https://github.com/topjohnwu/Magisk/releases/download/${magisk_version}/${apk}" \
+            -o "$RUNNER_TEMP/$apk"
+          unzip -p "$RUNNER_TEMP/$apk" lib/x86_64/libmagiskboot.so \
+            > "$RUNNER_TEMP/magiskboot"
+          chmod +x "$RUNNER_TEMP/magiskboot"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
       - name: Package AnyKernel3
         if: ${{ success() && !inputs.config_only }}
         run: |
@@ -337,12 +353,27 @@ jobs:
           unzip -Z1 "out/dist/${AK3_FILENAME}" | grep -Fxq tools/ak3-core.sh
           ls -lh "out/dist/${AK3_FILENAME}"
 
-      - name: Upload flashable AnyKernel ZIP
+      - name: Repack stock boot image
+        if: ${{ success() && !inputs.config_only }}
+        run: bash scripts/repack_boot_img.sh
+
+      - name: Package complete build output
+        if: ${{ success() && !inputs.config_only }}
+        run: |
+          set -euo pipefail
+          OUTPUT_FILENAME="$(
+            bash scripts/package_build_output.sh \
+              "$ROOT_LABEL" "$(cat out/dist/kernel.release)" "out/dist/$AK3_FILENAME"
+          )"
+          echo "OUTPUT_FILENAME=$OUTPUT_FILENAME" >> "$GITHUB_ENV"
+          ls -lh "out/dist/$OUTPUT_FILENAME"
+
+      - name: Upload complete build output
         if: ${{ success() && !inputs.config_only }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ${{ env.AK3_FILENAME }}
-          path: out/dist/${{ env.AK3_FILENAME }}
+          name: ${{ env.OUTPUT_FILENAME }}
+          path: out/dist/${{ env.OUTPUT_FILENAME }}
           archive: false
           if-no-files-found: error
 
