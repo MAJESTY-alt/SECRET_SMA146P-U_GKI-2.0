@@ -55,7 +55,7 @@ PACKAGE_ID="${OUTPUT_STEM%%-BUILT-IN*}"
 [[ "$PACKAGE_ID" != "$OUTPUT_STEM" ]] ||
     fail "Could not derive package identifier"
 
-TAR_NAME="${PACKAGE_ID}-BOOT.IMG.tar"
+TAR_NAME="${PACKAGE_ID}-boot.tar"
 ANYKERNEL_NAME="${PACKAGE_ID}-anykernel3.zip"
 
 TEMP_DIR="$(mktemp -d "$DIST/.package-output.XXXXXX")"
