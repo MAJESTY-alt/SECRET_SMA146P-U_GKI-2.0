@@ -26,8 +26,9 @@ grep -q '^CONFIG_HEADERS_INSTALL=y$' "$ROOT/scripts/configs/finasu.config"
 grep -q '^CONFIG_KPROBES=y$' "$ROOT/scripts/configs/sukisu.config"
 grep -q '^CONFIG_KPM=y$' "$ROOT/scripts/configs/kazesu.configs"
 grep -q '^CONFIG_KALLSYMS_ALL=y$' "$ROOT/scripts/configs/bakasu.config"
+grep -q '^CONFIG_CPU_FREQ_DEFAULT_GOV_SCHEDUTIL=y$' "$ROOT/scripts/configs/performance.config"
 grep -q '^CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y$' "$ROOT/scripts/configs/performance.config"
-grep -q '^CONFIG_SCHEDSTATS=y$' "$ROOT/scripts/configs/performance.config"
+grep -q '^# CONFIG_SCHEDSTATS is not set$' "$ROOT/scripts/configs/performance.config"
 
 for flavor in next finasu sukisu kazesu bakasu; do
     config="$TMP_DIR/$flavor.config"
@@ -100,7 +101,7 @@ RESOLVER="$ROOT/scripts/resolve_anykernel_filename.sh"
 
 ACTUAL_RELEASE="6.6.127-4k-android15-8-A146PXXULEZJ3-dirty-MAJESTY"
 
-EXPECTED="SM-A146P-FINASU30001-BUILT-IN-SUSFS-6.6.127-MAJESTY.zip"
+EXPECTED="MIKU-SM-A146P-FINASU30001-BUILT-IN-SUSFS-NOMOUNT-6.6.127.zip"
 
 ACTUAL="$(
     bash "$RESOLVER" FINASU 30001 "$ACTUAL_RELEASE"

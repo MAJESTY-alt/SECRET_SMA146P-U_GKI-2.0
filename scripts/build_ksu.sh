@@ -606,6 +606,7 @@ MAKE_ARGS=(
     ARCH=arm64
     LLVM=1
     LLVM_IAS=1
+    CC="ccache clang"
     CROSS_COMPILE=aarch64-linux-gnu-
     KCFLAGS="-D__ANDROID_COMMON_KERNEL__"
     DEVICE_MODULES_REL_DIR="$DM_DIR"

@@ -1,89 +1,125 @@
-name: BUILD|KERNEL
+name: BUILD / BULLSHT
 
 on:
   workflow_dispatch:
     inputs:
       root_flavor:
-        description: Select wifu
+        description: Select Kernel
         type: choice
         options: [ksun, finasu, sukisu, kazesu, bakasu, all]
         default: all
         required: true
      
       susfs:
-        description: Enable SUSFS
+        description: SUSFS
         type: boolean
         default: true
         required: true
 
       nomount:
-        description: Enable NoMount
+        description: NoMount
         type: boolean
         default: true
         required: true      
 
       droidspaces:
-        description: Enable DroidSpaces
+        description: DroidSpaces
         type: boolean
         default: true
         required: true   
 
       lru_gen:
-        description: Enable Multi-Gen
+        description: Multi-Gen
         type: boolean
         default: true
         required: true
 
       lru_gen_enabled:
-        description: Enable Multi-Gen LRU
+        description: Multi-Gen LRU
         type: boolean
         default: true 
         required: true
 
       zram_lz4:
-        description: Enable ZRAM LZ4
+        description: ZRAM LZ4
         type: boolean
         default: true
         required: true
 
       zram_zstd:
-        description: Enable ZRAM ZSTD
+        description: ZRAM ZSTD
         type: boolean
         default: true
         required: true
 
+      zram:
+        description: ZRAM and ZSMALLOC
+        type: boolean
+        default: true
+        required: true
+      
       iosched_bfq:
-        description: Enable BFQ I/O
+        description: BFQ I/O
         type: boolean
         default: true
         required: true
 
       mq_iosched_kyber:
-        description: Enable Kyber I/O
+        description: Kyber I/O
         type: boolean
         default: true
         required: true
 
       mq_iosched_deadline:
-        description: Enable MQ-deadline I/O
+        description: MQ-deadline I/O
         type: boolean
         default: true
         required: true
 
       schedstats:
-        description: Enable scheduler
+        description: scheduler
         type: boolean
         default: true
         required: true
 
+      hz_1000:
+        description: 1000Hz
+        type: boolean
+        default: true
+        required: true
+
+      preempt:
+        description: full kernel
+        type: boolean
+        default: true
+        required: true
+
+      tcp_bbr:
+        description: BBR TCP
+        type: boolean
+        default: true
+        required: true
+
+      net_sch_fq:
+        description: Fair
+        type: boolean
+        default: true
+        required: true
+
+      compiler_o2:
+        description: compiler optimization
+        type: boolean
+        default: true
+        required: true
+      
       config_only:
-        description: kernel.config only
+        description: config_only
         type: boolean
         default: false
         required: true
 
       generate_manifest:
-        description: upload build-manifest.txt
+        description: upload build_manifest
         type: boolean
         default: false
         required: true
@@ -128,9 +164,10 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq bc bison flex libssl-dev libelf-dev lz4 cpio dwarves \
-            python3 git curl zip unzip kmod binutils-aarch64-linux-gnu
+          sudo apt-get update
+          sudo apt-get install -y -qq \
+            bc bison flex libssl-dev libelf-dev lz4 cpio dwarves \
+            python3 git curl zip unzip kmod binutils-aarch64-linux-gnu ccache
 
       - name: Cache AOSP Clang
         id: clang-cache
@@ -148,6 +185,23 @@ jobs:
           tar xzf clang.tgz -C ~/clang
           rm clang.tgz
 
+      - name: Configure ccache
+        run: |
+          mkdir -p "$HOME/.cache/ccache"
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=5G" >> "$GITHUB_ENV"
+
+      - name: Cache kernel ccache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ env.CLANG_VERSION }}-${{ matrix.ksu }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ env.CLANG_VERSION }}-${{ matrix.ksu }}-        
+
+          
       - name: Validate build scripts and flavor configuration
         run: |
           bash scripts/tests/test_build_config_assets.sh
@@ -168,10 +222,16 @@ jobs:
           LRU_GEN_DEFAULT_ENABLED: ${{ inputs.lru_gen_enabled }}
           ZRAM_LZ4_ENABLED: ${{ inputs.zram_lz4 }}
           ZRAM_ZSTD_ENABLED: ${{ inputs.zram_zstd }}
+          ZRAM_ENABLED: ${{ inputs.zram }}
           IOSCHED_BFQ_ENABLED: ${{ inputs.iosched_bfq }}
           MQ_IOSCHED_KYBER_ENABLED: ${{ inputs.mq_iosched_kyber }}
           MQ_IOSCHED_DEADLINE_ENABLED: ${{ inputs.mq_iosched_deadline }}
           SCHEDSTATS_ENABLED: ${{ inputs.schedstats }}
+          HZ_1000_ENABLED: ${{ inputs.hz_1000 }}
+          PREEMPT_ENABLED: ${{ inputs.preempt }}
+          TCP_BBR_ENABLED: ${{ inputs.tcp_bbr }}
+          NET_SCH_FQ_ENABLED: ${{ inputs.net_sch_fq }}
+          COMPILER_O2_ENABLED: ${{ inputs.compiler_o2 }}                   
           CONFIG_ONLY: ${{ inputs.config_only && '1' || '0' }}
           GENERATE_MANIFEST: ${{ inputs.generate_manifest && '1' || '0' }}
         run: |
@@ -197,6 +257,10 @@ jobs:
             fi
           fi
 
+      - name: Show ccache statistics
+        if: always()
+        run: ccache -s || true
+          
       - name: Upload configuration-only output
         if: ${{ success() && inputs.config_only }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -224,9 +288,11 @@ jobs:
           test -n "$ROOT_COMMIT"
                     KREL="$(cat out/dist/kernel.release)"
 
-          AK3_FILENAME="$(
+            AK3_FILENAME="$(
             bash scripts/resolve_anykernel_filename.sh \
-              "$ROOT_LABEL" "$ROOT_VERSION" "$KREL"
+              "$ROOT_LABEL" "$ROOT_VERSION" "$KREL" \
+              "${{ inputs.susfs }}" \
+              "${{ inputs.nomount }}"
           )"
 
           {
