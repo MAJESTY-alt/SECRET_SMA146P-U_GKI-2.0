@@ -33,7 +33,7 @@ while IFS='|' read -r label package_id features; do
     )"
 
     expected="SM-A146P-${package_id}-${features}-6.6.127.zip"
-    tar_name="SM-A146P-${package_id}-boot.img.tar"
+    tar_name="SM-A146P-${package_id}-boot.tar"
     ak_name="SM-A146P-${package_id}-anykernel3.zip"
 
     [[ "$output" == "$expected" ]] ||
