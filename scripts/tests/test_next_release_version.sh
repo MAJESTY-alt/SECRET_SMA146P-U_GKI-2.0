@@ -36,6 +36,9 @@ expect_version "v1.0.0"
 git -C "$TMP_DIR" tag v1.0.0
 commit "fix: correct behavior"
 expect_version "v1.0.1"
+notes="$(cd "$TMP_DIR" && bash "$ROOT/scripts/generate_release_notes.sh" v1.0.0)"
+grep -q 'fix: correct behavior' <<< "$notes"
+! grep -q 'initial' <<< "$notes"
 
 git -C "$TMP_DIR" tag v1.0.1
 commit "feat: add capability"

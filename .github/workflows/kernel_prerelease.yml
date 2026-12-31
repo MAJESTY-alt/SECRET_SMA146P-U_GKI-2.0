@@ -118,7 +118,8 @@ jobs:
           bash scripts/tests/test_optional_kernel_config.sh
           bash scripts/tests/test_package_build_output.sh
           bash scripts/tests/test_next_release_version.sh
-          bash -n scripts/repack_boot_img.sh scripts/package_build_output.sh scripts/next_release_version.sh
+          bash -n scripts/repack_boot_img.sh scripts/package_build_output.sh \
+            scripts/next_release_version.sh scripts/generate_release_notes.sh
 
       - name: Build kernel
         run: |
@@ -236,8 +237,6 @@ jobs:
           merge-multiple: true
 
       - name: Generate version and release-notes preview
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mapfile -t assets < <(find "$RUNNER_TEMP/release-assets" -maxdepth 1 -type f -name '*.zip' -size +0c | sort)
@@ -246,12 +245,8 @@ jobs:
 
           previous_tag="$(bash scripts/next_release_version.sh --latest)"
           next_tag="$(bash scripts/next_release_version.sh)"
-          notes_args=(-f "tag_name=$next_tag" -f "target_commitish=$GITHUB_SHA")
-          if [[ -n "$previous_tag" ]]; then
-            notes_args+=(-f "previous_tag_name=$previous_tag")
-          fi
-          gh api --method POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
-            "${notes_args[@]}" --jq .body > "$RUNNER_TEMP/generated-notes.md"
+          bash scripts/generate_release_notes.sh "$previous_tag" "$GITHUB_SHA" \
+            > "$RUNNER_TEMP/generated-notes.md"
 
           {
             echo "## Safe release dry run"
@@ -316,12 +311,8 @@ jobs:
           test "${#assets[@]}" -eq 5
           for asset in "${assets[@]}"; do unzip -tq "$asset"; done
 
-          notes_args=(-f "tag_name=$RELEASE_TAG" -f "target_commitish=$GITHUB_SHA")
-          if [[ -n "$PREVIOUS_TAG" ]]; then
-            notes_args+=(-f "previous_tag_name=$PREVIOUS_TAG")
-          fi
-          gh api --method POST "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
-            "${notes_args[@]}" --jq .body > "$RUNNER_TEMP/generated-notes.md"
+          bash scripts/generate_release_notes.sh "$PREVIOUS_TAG" "$GITHUB_SHA" \
+            > "$RUNNER_TEMP/generated-notes.md"
           {
             echo "# PRE-RELEASE $RELEASE_TAG"
             echo
