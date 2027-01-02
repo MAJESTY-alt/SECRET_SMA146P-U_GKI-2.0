@@ -9,6 +9,7 @@ ANYKERNEL_ZIP="${3:?Missing AnyKernel ZIP}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST="$ROOT/out/dist"
 BOOT_IMAGE="$DIST/boot.img"
+VBMETA_IMAGE="$ROOT/prebuilts/SM-A146P/A146PXXSMEZK1/vbmeta.img"
 
 fail() {
     echo "ERROR: $*" >&2
@@ -28,6 +29,7 @@ esac
 [[ -s "$BOOT_IMAGE" ]] || fail "Missing boot.img"
 [[ "$(head -c 8 "$BOOT_IMAGE")" == "ANDROID!" ]] ||
     fail "Invalid Android boot image"
+[[ -s "$VBMETA_IMAGE" ]] || fail "Missing vbmeta.img"
 
 [[ -s "$ANYKERNEL_ZIP" ]] || fail "Missing AnyKernel ZIP"
 [[ "$ANYKERNEL_ZIP" == *.zip ]] || fail "AnyKernel package must be a ZIP"
@@ -65,14 +67,19 @@ TEMP_TAR="$TEMP_DIR/$TAR_NAME"
 TEMP_AK="$TEMP_DIR/$ANYKERNEL_NAME"
 TEMP_ZIP="$TEMP_DIR/$OUTPUT_NAME"
 
-# Create Odin TAR containing boot.img.
-tar --format=ustar -cf "$TEMP_TAR" -C "$DIST" boot.img
+# Create Odin TAR containing boot.img and vbmeta.img.
+tar --format=ustar -cf "$TEMP_TAR" \
+    -C "$DIST" boot.img \
+    -C "$(dirname "$VBMETA_IMAGE")" vbmeta.img
 
-[[ "$(tar -tf "$TEMP_TAR")" == "boot.img" ]] ||
+EXPECTED_TAR_CONTENTS="$(printf '%s\n%s' boot.img vbmeta.img)"
+[[ "$(tar -tf "$TEMP_TAR")" == "$EXPECTED_TAR_CONTENTS" ]] ||
     fail "Invalid TAR contents"
 
 tar -xOf "$TEMP_TAR" boot.img | cmp - "$BOOT_IMAGE" ||
     fail "TAR boot.img does not match generated boot.img"
+tar -xOf "$TEMP_TAR" vbmeta.img | cmp - "$VBMETA_IMAGE" ||
+    fail "TAR vbmeta.img does not match source vbmeta.img"
 
 # Rename the AnyKernel package inside the final archive.
 cp "$ANYKERNEL_ZIP" "$TEMP_AK"
@@ -95,11 +102,13 @@ ACTUAL="$(unzip -Z1 "$TEMP_ZIP")"
 # Validate the TAR inside the final ZIP.
 unzip -p "$TEMP_ZIP" "$TAR_NAME" > "$TEMP_DIR/verify.tar"
 
-[[ "$(tar -tf "$TEMP_DIR/verify.tar")" == "boot.img" ]] ||
+[[ "$(tar -tf "$TEMP_DIR/verify.tar")" == "$EXPECTED_TAR_CONTENTS" ]] ||
     fail "Invalid embedded Odin TAR"
 
 tar -xOf "$TEMP_DIR/verify.tar" boot.img | cmp - "$BOOT_IMAGE" ||
     fail "Embedded TAR boot.img verification failed"
+tar -xOf "$TEMP_DIR/verify.tar" vbmeta.img | cmp - "$VBMETA_IMAGE" ||
+    fail "Embedded TAR vbmeta.img verification failed"
 
 # Validate the renamed AnyKernel ZIP.
 unzip -p "$TEMP_ZIP" "$ANYKERNEL_NAME" | cmp - "$ANYKERNEL_ZIP" ||
