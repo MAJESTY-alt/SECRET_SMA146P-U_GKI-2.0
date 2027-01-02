@@ -8,9 +8,14 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 
 mkdir -p "$TMP_DIR/scripts" "$TMP_DIR/out/dist" "$TMP_DIR/fixtures"
 cp "$ROOT/scripts/package_build_output.sh" "$TMP_DIR/scripts/"
+mkdir -p "$TMP_DIR/prebuilts/SM-A146P/A146PXXSMEZK1"
+cp "$ROOT/prebuilts/SM-A146P/A146PXXSMEZK1/vbmeta.img" \
+    "$TMP_DIR/prebuilts/SM-A146P/A146PXXSMEZK1/vbmeta.img"
 
 printf 'ANDROID!test boot image\n' > "$TMP_DIR/out/dist/boot.img"
 BOOT_SHA="$(sha256sum "$TMP_DIR/out/dist/boot.img" | cut -d' ' -f1)"
+VBMETA_SOURCE="$TMP_DIR/prebuilts/SM-A146P/A146PXXSMEZK1/vbmeta.img"
+VBMETA_SHA="$(sha256sum "$VBMETA_SOURCE" | cut -d' ' -f1)"
 
 while IFS='|' read -r label package_id features; do
     [[ -n "$label" ]] || continue
@@ -51,10 +56,15 @@ while IFS='|' read -r label package_id features; do
 
     unzip -p "$archive" "$tar_name" > "$TMP_DIR/test.tar"
 
-    [[ "$(tar -tf "$TMP_DIR/test.tar")" == "boot.img" ]]
+    expected_tar_entries="$(printf '%s\n%s' boot.img vbmeta.img)"
+    actual_tar_entries="$(tar -tf "$TMP_DIR/test.tar")"
+
+    [[ "$actual_tar_entries" == "$expected_tar_entries" ]] ||
+        { echo "Incorrect TAR contents: $actual_tar_entries"; exit 1; }
 
     tar -xOf "$TMP_DIR/test.tar" boot.img |
         cmp - "$TMP_DIR/out/dist/boot.img"
+    tar -xOf "$TMP_DIR/test.tar" vbmeta.img | cmp - "$VBMETA_SOURCE"
 
     unzip -p "$archive" "$ak_name" | cmp - "$fixture"
 
@@ -64,6 +74,7 @@ while IFS='|' read -r label package_id features; do
     fi
 
     [[ "$(sha256sum "$TMP_DIR/out/dist/boot.img" | cut -d' ' -f1)" == "$BOOT_SHA" ]]
+    [[ "$(sha256sum "$VBMETA_SOURCE" | cut -d' ' -f1)" == "$VBMETA_SHA" ]]
     [[ "$(sha256sum "$fixture" | cut -d' ' -f1)" == "$AK_SHA" ]]
 
 done <<'EOF'
